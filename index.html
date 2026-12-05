@@ -790,6 +790,14 @@ fb.addEventListener('click',e=>{
   if(f==='ai'){setRead(false);openSide('chat')}if(f==='exit')setRead(false);
   updFb();
 });
+/* double-click on empty space: enter / leave full screen */
+viewer.addEventListener('dblclick',e=>{
+  if(!pdf||pagesEl.hidden||(tool!=='select'&&tool!=='hand'))return;
+  const t=e.target;
+  if(t.closest('.textLayer span, .note, .tbox, button, input, select, textarea, a, #floatBar, #selbar'))return;
+  e.preventDefault();try{getSelection().removeAllRanges()}catch(_){ }hideSelbar();
+  toggleFs(!document.body.classList.contains('read'));
+});
 /* read aloud */
 let speaking=false;
 function stopRead(){speaking=false;try{speechSynthesis.cancel()}catch(e){}$('#readChip').hidden=true}
@@ -815,7 +823,7 @@ async function showProps(){
   $('#propTbl').innerHTML=rows.filter(r=>r[1]!==undefined&&r[1]!=='').map(r=>'<tr><th>'+esc(r[0])+'</th><td>'+esc(r[1])+'</td></tr>').join('');
   $('#propDlg').showModal();
 }
-const KEYS=[['Zoom in / out','Ctrl +  /  Ctrl −'],['Fit page','Ctrl 0'],['Actual size (100%)','Ctrl 1'],['Fit width','Ctrl 2'],['Type a zoom % (e.g. 106)','Ctrl Y'],['Read mode','Ctrl H'],['Full screen','Ctrl L  (or F)'],['Exit read mode / full screen','Esc'],['Show / hide pages & bookmarks','F4'],['Find','Ctrl F'],['Find next / previous','F3  /  Shift F3'],['Go to page','Ctrl Shift N'],['Next / previous page','→  /  ←  (or Ctrl PgDn / PgUp)'],['First / last page','Home  /  End'],['Rotate right / left','Ctrl Shift +  /  Ctrl Shift −'],['Select tool / Hand tool','V  /  H'],['Undo last comment','Ctrl Z'],['Read aloud this page','Ctrl Shift V'],['Read aloud from here (on/off)','Ctrl Shift Y'],['Print','Ctrl P'],['Document properties','Ctrl D']];
+const KEYS=[['Zoom in / out','Ctrl +  /  Ctrl −'],['Fit page','Ctrl 0'],['Actual size (100%)','Ctrl 1'],['Fit width','Ctrl 2'],['Type a zoom % (e.g. 106)','Ctrl Y'],['Read mode','Ctrl H'],['Full screen','Ctrl L  (or F)'],['Full screen on / off','(double-click empty space)'],['Exit read mode / full screen','Esc'],['Show / hide pages & bookmarks','F4'],['Find','Ctrl F'],['Find next / previous','F3  /  Shift F3'],['Go to page','Ctrl Shift N'],['Next / previous page','→  /  ←  (or Ctrl PgDn / PgUp)'],['First / last page','Home  /  End'],['Rotate right / left','Ctrl Shift +  /  Ctrl Shift −'],['Select tool / Hand tool','V  /  H'],['Undo last comment','Ctrl Z'],['Read aloud this page','Ctrl Shift V'],['Read aloud from here (on/off)','Ctrl Shift Y'],['Print','Ctrl P'],['Document properties','Ctrl D']];
 function showKeys(){$('#keysTbl').innerHTML=KEYS.map(k=>'<tr><th>'+esc(k[0])+'</th><td>'+k[1].split('  ').map(x=>x==='/'||x.startsWith('(')?esc(x):'<kbd>'+esc(x)+'</kbd>').join(' ')+'</td></tr>').join('');$('#keysDlg').showModal()}
 document.querySelectorAll('dialog [data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 /* find in PDF */
