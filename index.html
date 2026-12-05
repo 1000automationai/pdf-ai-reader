@@ -148,6 +148,7 @@ body.night .hlL i{mix-blend-mode:screen;background:rgba(255,206,0,.35)}
     </div>
     <div id="storeLine"></div>
   </section>
+  <p style="margin:26px 0 0;font-size:13.5px;color:var(--mute);text-align:center"><a href="privacy.html" style="color:inherit">Privacy &amp; terms</a> · Free AI is powered by Google Gemini · Your PDFs stay on your device</p>
   <div class="card" id="installCard" hidden><h2>Use it as a normal app</h2><p id="installTxt" style="margin:0"></p></div>
 </section>
 <div id="pages" hidden></div>
@@ -237,6 +238,19 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 #testMsg{font-size:14px;min-height:1.5em}
 details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;font-weight:650;min-height:32px}
 </style>
+<dialog id="freeDlg">
+  <div class="dHead"><h2>Before you use Free AI</h2><button class="ib" id="freeClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="dBody">
+    <p style="margin:0">Free AI gives you <b id="freeLimTxt2">10</b> answers a day at no cost. It runs on Google Gemini’s free service, so:</p>
+    <ul style="margin:0;padding-left:1.2em;display:grid;gap:6px">
+      <li>The text you ask about (and parts of the PDF) is sent to Google, which may use it to improve its products, and people at Google may review it.</li>
+      <li><b>Don’t use Free AI with private, confidential or personal documents.</b> For those, add your own AI key in Settings.</li>
+      <li>You must be 18 or older. Answers can be wrong, so check anything important.</li>
+    </ul>
+    <label style="display:flex;gap:10px;align-items:flex-start;font-weight:500"><input type="checkbox" id="freeAgree" style="width:22px;height:22px;margin-top:2px"> I am 18 or older and I agree to the <a href="privacy.html" target="_blank" rel="noopener" style="color:var(--acc)">privacy notice &amp; terms</a>.</label>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" id="freeOk" type="button" disabled>Agree &amp; continue</button><button class="btn" id="freeOwn" type="button">Use my own key instead</button></div>
+  </div>
+</dialog>
 <dialog id="saveDlg">
   <div class="dHead"><h2>Save to your library</h2><button class="ib" id="saveClose" aria-label="Cancel"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="dBody">
@@ -252,10 +266,14 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
   <div class="dBody">
     <div><label>1. Choose your AI</label><div class="provs" id="provs"></div></div>
     <div id="baseWrap" hidden><label for="baseIn">Service address (base URL)</label><input id="baseIn" type="text" placeholder="https://openrouter.ai/api/v1"><div class="help">Any service that works like OpenAI's. OpenRouter gives one key for Claude, GPT, Gemini, Grok and many free models.</div></div>
-    <div><label for="keyIn">2. Paste your API key</label>
+    <div id="freeWrap" hidden class="help" style="font-size:14.5px;color:var(--ink);background:var(--acc2);border-radius:12px;padding:12px 14px">
+      <b>Free AI needs no setup.</b> You get <b id="freeLimTxt">10</b> AI answers a day, powered by Google Gemini’s free service.<br>
+      Please don’t use it with private or confidential documents: Google may use and review what is sent to its free service. Free AI is for users aged 18 and over, and is not available in the EU, UK or Switzerland.
+      Want unlimited use or more privacy? Choose another AI above and add your own key. <a href="privacy.html" target="_blank" rel="noopener">Privacy &amp; terms</a></div>
+    <div id="keyWrap"><label for="keyIn">2. Paste your API key</label>
       <div class="row2"><input id="keyIn" type="password" autocomplete="off" spellcheck="false" placeholder="Paste key here"><button class="btn" id="keyShow" type="button">Show</button></div>
       <div class="help" id="keyHelp"></div></div>
-    <div><label for="modelIn">3. Model</label>
+    <div id="modelWrap"><label for="modelIn">3. Model</label>
       <div class="row2"><input id="modelIn" type="text" list="modelList" spellcheck="false"><button class="btn" id="loadModels" type="button">Load list</button></div>
       <datalist id="modelList"></datalist>
       <div class="help">The default is a low-cost model. Tap <b>Load list</b> to see every model your key can use.</div></div>
@@ -288,18 +306,32 @@ const isTouch=matchMedia('(pointer:coarse)').matches;
 const narrow=()=>innerWidth<=860;
 
 /* ---------- AI providers ---------- */
+const FREE_URL='https://pdf-ai-proxy.1000automation-ai.workers.dev';   // address of the free-AI service (Cloudflare Worker), filled in after it is set up
 const PROV={
+  free:{name:'Free AI',sub:'10 answers a day · no setup',model:'gemini-3.1-flash-lite',free:true},
   anthropic:{name:'Claude',sub:'by Anthropic',model:'claude-haiku-5-5',key:'https://console.anthropic.com/settings/keys',ph:'sk-ant-…'},
   openai:{name:'ChatGPT',sub:'by OpenAI',model:'gpt-6-luna',key:'https://platform.openai.com/api-keys',ph:'sk-…',base:'https://api.openai.com/v1'},
   gemini:{name:'Gemini',sub:'by Google · has a free tier',model:'gemini-3.6-flash',key:'https://aistudio.google.com/apikey',ph:'AIza…'},
   xai:{name:'Grok',sub:'by xAI',model:'grok-4.3',key:'https://console.x.ai',ph:'xai-…',base:'https://api.x.ai/v1'},
   custom:{name:'Other',sub:'OpenRouter or similar',model:'',key:'https://openrouter.ai/keys',ph:'sk-or-…'}
 };
-let S={provider:'gemini',keys:{},models:{},base:'https://openrouter.ai/api/v1',ctx:'near'};
+let S={provider:'free',keys:{},models:{},base:'https://openrouter.ai/api/v1',ctx:'near',freeOk:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem('pdfai.settings')||'{}'))}catch(e){}
 const saveS=()=>{try{localStorage.setItem('pdfai.settings',JSON.stringify(S))}catch(e){}};
-const model=()=>S.models[S.provider]||PROV[S.provider].model;
-const ready=()=>!!S.keys[S.provider]&&!!model();
+if(!PROV[S.provider])S.provider='free';
+const model=()=>S.provider==='free'?'10 a day':(S.models[S.provider]||PROV[S.provider].model);
+const ready=()=>S.provider==='free'?!!FREE_URL:(!!S.keys[S.provider]&&!!model());
+let CID='';try{CID=localStorage.getItem('pdfai.cid')||'';if(!CID){CID=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('pdfai.cid',CID)}}catch(e){CID=Math.random().toString(36).slice(2)+Date.now().toString(36)}
+let freeLeft=null,freeLimit=10;
+function freeSay(t){const m=t.remaining;if(typeof m==='number')freeLeft=m;if(t.limit)freeLimit=t.limit}
+async function freeFetch(path,body){
+  if(!FREE_URL)throw new Error('Free AI is not switched on yet. Please choose another AI and add your own key in Settings.');
+  let r;try{r=await fetch(FREE_URL+path,{method:body?'POST':'GET',headers:{'content-type':'application/json','x-client-id':CID},body:body?JSON.stringify(body):undefined})}
+  catch(e){throw new Error('Could not reach Free AI. Check your internet and try again.')}
+  const j=await r.json().catch(()=>({}));freeSay(j);
+  if(!r.ok)throw new Error(j.message||j.error||('Free AI error '+r.status));
+  return j;
+}
 
 async function jr(r){
   let j=null;try{j=await r.json()}catch(e){}
@@ -315,7 +347,9 @@ async function jr(r){
   return j;
 }
 async function callAI(system,history,opt={}){
-  const p=opt.provider||S.provider,key=(opt.key??S.keys[p])||'',mdl=opt.model||S.models[p]||PROV[p].model;
+  const p=opt.provider||S.provider;
+  if(p==='free'){const j=await freeFetch('/chat',{system:system.slice(0,40000),messages:history.slice(-10)});return j.text}
+  const key=(opt.key??S.keys[p])||'',mdl=opt.model||S.models[p]||PROV[p].model;
   if(!key)throw new Error('No API key yet. Tap the gear icon to set up AI.');
   const msgs=[];
   for(const m of history){const c=m.content;if(msgs.length&&msgs.at(-1).role===m.role)msgs.at(-1).content+='\n\n'+c;else msgs.push({role:m.role,content:c})}
@@ -487,11 +521,11 @@ async function extractAll(){const me=pdf;for(let i=1;i<=me.numPages;i++){if(pdf!
 
 async function buildContext(){
   const n=pdf.numPages;let from,to,label;
-  if(S.ctx==='full'){
+  if(S.ctx==='full'&&S.provider!=='free'){
     let total=0;for(let i=1;i<=n;i++)total+=(await pageText(i)).length;
     if(total<=400000){from=1;to=n;label='whole document'}
   }
-  if(!from){const r=S.ctx==='page'?1:3;from=Math.max(1,cur-r);to=Math.min(n,cur+r);label='pages '+from+'–'+to+' of '+n}
+  if(!from){const r=S.ctx==='page'||S.provider==='free'&&S.ctx!=='near'?1:3;from=Math.max(1,cur-r);to=Math.min(n,cur+r);label='pages '+from+'–'+to+' of '+n}
   let out='';for(let i=from;i<=to;i++)out+='[Page '+i+']\n'+(await pageText(i))+'\n\n';
   if(!out.replace(/\[Page \d+\]/g,'').trim())out='(No selectable text found on these pages — the PDF may be a scanned image.)';
   return {label,text:out};
@@ -500,7 +534,7 @@ function updCtx(){
   if(!pdf)return;
   const n=pdf.numPages,r=S.ctx==='page'?1:3;
   const scope=S.ctx==='full'?'whole PDF':'pages '+Math.max(1,cur-r)+'–'+Math.min(n,cur+r);
-  $('#ctxInfo').textContent=ready()?PROV[S.provider].name+' · '+model()+' · reads '+scope:'AI not set up — tap the gear icon';
+  $('#ctxInfo').textContent=!ready()?'AI not set up — tap the gear icon':S.provider==='free'?'Free AI'+(freeLeft!=null?' · '+freeLeft+' of '+freeLimit+' answers left today':'')+' · reads '+scope:PROV[S.provider].name+' · '+model()+' · reads '+scope;
 }
 
 /* ---------- chat (one continuing chat per document) ---------- */
@@ -540,6 +574,7 @@ async function send(text,show){
   text=(text||'').trim();if(!text||sending||!pdf)return;
   openSide('chat');
   if(!ready()){toast('First set up your AI (gear icon).');openSettings();return}
+  if(S.provider==='free'&&!S.freeOk){askFree(text,show);return}
   sending=true;$('#sendBtn').disabled=true;
   chat=chat.filter(m=>!m.err);
   chat.push(show?{role:'user',content:text,show}:{role:'user',content:text});
@@ -553,7 +588,7 @@ async function send(text,show){
     const reply=await callAI(system,chat.slice(-16).map(m=>({role:m.role,content:m.content})));
     chat.push({role:'assistant',content:reply});
   }catch(e){chat.push({role:'assistant',content:e.message||String(e),err:true})}
-  sending=false;$('#sendBtn').disabled=false;
+  sending=false;$('#sendBtn').disabled=false;updStatus();
   DB.set('chat:'+doc.fp,chat.filter(m=>!m.err));
   renderChat();
 }
@@ -900,13 +935,23 @@ function updInstall(){
 }
 $('#installBtn').onclick=async()=>{if(!installEvt)return;installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;updInstall()};
 $('#homeBtn').onclick=showHome;
-function updStatus(){const ok=ready();$('#aiStatus').classList.toggle('ok',ok);$('#aiStatusTxt').textContent=ok?'AI ready: '+PROV[S.provider].name+' ('+model()+')':'AI is not set up yet.';$('#aiSetup').textContent=ok?'Change':'Set up'}
+function updStatus(){const ok=ready();$('#aiStatus').classList.toggle('ok',ok);$('#aiStatusTxt').textContent=!ok?'AI is not set up yet.':S.provider==='free'?'AI ready: Free AI ('+freeLimit+' answers a day)'+(freeLeft!=null?' · '+freeLeft+' left today':''):'AI ready: '+PROV[S.provider].name+' ('+model()+')';$('#aiSetup').textContent=ok?'Change':'Set up'}
+/* free AI consent */
+let freePending=null;
+function askFree(text,show){freePending=[text,show];$('#freeLimTxt2').textContent=freeLimit;$('#freeAgree').checked=false;$('#freeOk').disabled=true;$('#freeDlg').showModal()}
+$('#freeAgree').onchange=e=>$('#freeOk').disabled=!e.target.checked;
+$('#freeClose').onclick=()=>{freePending=null;$('#freeDlg').close()};
+$('#freeOk').onclick=()=>{S.freeOk=true;saveS();$('#freeDlg').close();const p=freePending;freePending=null;if(p)send(p[0],p[1])};
+$('#freeOwn').onclick=()=>{freePending=null;$('#freeDlg').close();dp='gemini';openSettingsAt('gemini')};
+if(S.provider==='free'&&FREE_URL)freeFetch('/status').then(()=>{updStatus();updCtx()}).catch(()=>{});
 
 /* ---------- settings ---------- */
 let dp=S.provider;
 function paintSettings(){
   $('#provs').innerHTML=Object.entries(PROV).map(([k,v])=>'<button type="button" class="prov" data-p="'+k+'" aria-pressed="'+(k===dp)+'"><b>'+v.name+'</b><small>'+v.sub+'</small></button>').join('');
-  const P=PROV[dp];
+  const P=PROV[dp],isFree=dp==='free';
+  $('#freeWrap').hidden=!isFree;$('#keyWrap').hidden=isFree;$('#modelWrap').hidden=isFree;$('#freeLimTxt').textContent=freeLimit;
+  if(isFree){$('#baseWrap').hidden=true;$('#ctxSel').value=S.ctx;$('#testMsg').textContent='';return}
   $('#keyIn').value=S.keys[dp]||'';$('#keyIn').placeholder=P.ph;
   $('#modelIn').value=S.models[dp]||P.model;$('#modelIn').placeholder=dp==='custom'?'e.g. google/gemini-3.6-flash':'';
   $('#baseWrap').hidden=dp!=='custom';$('#baseIn').value=S.base;
@@ -914,7 +959,8 @@ function paintSettings(){
   $('#ctxSel').value=S.ctx;$('#testMsg').textContent='';$('#modelList').innerHTML='';
 }
 function openSettings(){dp=S.provider;paintSettings();$('#setDlg').showModal()}
-function grab(){S.keys[dp]=$('#keyIn').value.trim();S.models[dp]=$('#modelIn').value.trim();if(dp==='custom')S.base=$('#baseIn').value.trim()||S.base;S.ctx=$('#ctxSel').value}
+function openSettingsAt(p){dp=p;paintSettings();if(!$('#setDlg').open)$('#setDlg').showModal()}
+function grab(){if(dp==='free'){S.ctx=$('#ctxSel').value;return}S.keys[dp]=$('#keyIn').value.trim();S.models[dp]=$('#modelIn').value.trim();if(dp==='custom')S.base=$('#baseIn').value.trim()||S.base;S.ctx=$('#ctxSel').value}
 $('#provs').addEventListener('click',e=>{const b=e.target.closest('.prov');if(!b)return;grab();dp=b.dataset.p;paintSettings()});
 $('#setBtn').onclick=openSettings;$('#aiSetup').onclick=openSettings;
 $('#setClose').onclick=()=>{grab();S.provider=dp;saveS();$('#setDlg').close()};
@@ -922,13 +968,14 @@ $('#setDlg').addEventListener('close',()=>{updStatus();updCtx()});
 $('#keyShow').onclick=e=>{const k=$('#keyIn');k.type=k.type==='password'?'text':'password';e.target.textContent=k.type==='password'?'Show':'Hide'};
 $('#ctxSel').onchange=()=>{S.ctx=$('#ctxSel').value;saveS()};
 $('#loadModels').onclick=async()=>{
-  grab();const k=S.keys[dp];if(!k){$('#testMsg').textContent='Paste your key first.';return}
+  grab();if(dp==='free')return;const k=S.keys[dp];if(!k){$('#testMsg').textContent='Paste your key first.';return}
   $('#testMsg').textContent='Loading models…';
   try{const ids=await listModels(dp,k);$('#modelList').innerHTML=ids.map(i=>'<option value="'+esc(i)+'">').join('');$('#testMsg').textContent=ids.length+' models found — tap the Model box to pick one.';$('#modelIn').value='';$('#modelIn').focus()}
   catch(e){$('#testMsg').textContent=e instanceof TypeError?'Could not load the list from this service. You can still type a model name.':e.message}
 };
 $('#testBtn').onclick=async()=>{
   grab();S.provider=dp;saveS();
+  if(dp==='free'){$('#testMsg').textContent='Checking…';try{const j=await freeFetch('/status');$('#testMsg').textContent=j.poolOpen===false?'Free AI is busy today — try tomorrow, or add your own key.':'✓ Free AI is ready — '+j.remaining+' of '+j.limit+' answers left today.'}catch(e){$('#testMsg').textContent='✗ '+e.message}updStatus();updCtx();return}
   if(!S.keys[dp]){$('#testMsg').textContent='Paste your API key first.';return}
   if(!model()){$('#testMsg').textContent='Type or pick a model name.';return}
   $('#testMsg').textContent='Testing…';$('#testBtn').disabled=true;
