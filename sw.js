@@ -1,5 +1,5 @@
 // Keeps the app working offline and loading fast. Bump the version after editing index.html.
-const CACHE = 'pdfai-v6';
+const CACHE = 'pdfai-v7';
 const SHELL = ['./', './index.html', './privacy.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -15,7 +15,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   // PDF.js library from the CDN (jsdelivr): use the saved copy first
-  if (url.hostname === 'cdn.jsdelivr.net') {
+  if (url.hostname === 'cdn.jsdelivr.net' || url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
     e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
       return res;
