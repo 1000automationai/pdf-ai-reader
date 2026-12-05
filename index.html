@@ -360,6 +360,7 @@ pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+'build/pdf.worker.min.mjs';
 let pdf=null,doc=null,pages=[],scale=1,texts=[],chat=[],hls=[],cur=1,io=null,rendered=new Set();
 const viewer=$('#viewer'),pagesEl=$('#pages');
 
+function closePdf(){try{const t=pdf&&(pdf.loadingTask||pdf);t&&typeof t.destroy==='function'&&t.destroy()}catch(e){}}
 async function openBytes(buf,name,item){
   const src=item?.src||'';
   busy('Opening '+name+'…');
@@ -368,7 +369,7 @@ async function openBytes(buf,name,item){
     const task=pdfjsLib.getDocument({data:new Uint8Array(buf),cMapUrl:PDFJS+'cmaps/',cMapPacked:true,standardFontDataUrl:PDFJS+'standard_fonts/',wasmUrl:PDFJS+'wasm/',iccUrl:PDFJS+'iccs/'});
     task.onPassword=()=>{task.destroy()};
     const p=await task.promise;
-    if(pdf)pdf.destroy();
+    closePdf();
     pdf=p;
     const fp=(pdf.fingerprints&&pdf.fingerprints[0])||name+keep.byteLength;
     doc={fp,name,src,n:pdf.numPages};
@@ -878,7 +879,7 @@ $('#linkForm').addEventListener('submit',e=>{e.preventDefault();openLink($('#lin
 async function showHome(){
   document.body.classList.remove('hasDoc');$('#home').hidden=false;pagesEl.hidden=true;$('#side').hidden=true;hideSelbar();
   $('#title').textContent='PDF AI Reader';document.title='PDF AI Reader';
-  if(pdf){pdf.destroy();pdf=null;pages=[];pagesEl.innerHTML=''}
+  if(pdf){closePdf();pdf=null;pages=[];pagesEl.innerHTML='';if(io)io.disconnect()}
   $('#home').classList.toggle('back',LIB.data.items.length>0);
   renderLib();updStatus();updInstall();
 }
