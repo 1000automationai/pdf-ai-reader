@@ -790,14 +790,39 @@ fb.addEventListener('click',e=>{
   if(f==='ai'){setRead(false);openSide('chat')}if(f==='exit')setRead(false);
   updFb();
 });
-/* double-click on empty space: enter / leave full screen */
-viewer.addEventListener('dblclick',e=>{
-  if(!pdf||pagesEl.hidden||(tool!=='select'&&tool!=='hand'))return;
-  const t=e.target;
-  if(t.closest('.textLayer span, .note, .tbox, button, input, select, textarea, a, #floatBar, #selbar'))return;
-  e.preventDefault();try{getSelection().removeAllRanges()}catch(_){ }hideSelbar();
-  toggleFs(!document.body.classList.contains('read'));
-});
+/* double-click / double-tap on empty space: enter / leave full screen.
+   "Empty" = no ink under the pointer on the rendered page (works for scanned books whose
+   invisible OCR text covers the whole page), or anywhere outside the pages. */
+function inkAt(x,y){
+  const pg=document.elementsFromPoint(x,y).find(el=>el.classList&&el.classList.contains('page'));
+  if(!pg)return false;const c=pg.querySelector('canvas');if(!c||!c.width)return false;
+  const r=c.getBoundingClientRect();if(x<r.left||x>r.right||y<r.top||y>r.bottom)return false;
+  const k=c.width/r.width,R=Math.max(4,Math.round(7*k)),cx=Math.round((x-r.left)*k),cy=Math.round((y-r.top)*k);
+  try{
+    const d=c.getContext('2d').getImageData(Math.max(0,cx-R),Math.max(0,cy-R),R*2,R*2).data,L=[];
+    for(let i=0;i<d.length;i+=4)L.push(d[i]*.3+d[i+1]*.59+d[i+2]*.11);
+    if(!L.length)return false;const sorted=[...L].sort((a,b)=>a-b),med=sorted[sorted.length>>1];
+    const dark=L.filter(v=>v<med-70).length;
+    return dark>L.length*.03||med<90&&sorted[sorted.length-1]-sorted[0]>70;
+  }catch(_){return false}
+}
+let lastDbl=0;
+function dblToggle(x,y,t){
+  if(!pdf||pagesEl.hidden||(tool!=='select'&&tool!=='hand'))return false;
+  if(t.closest('.note, .tbox, button, input, select, textarea, a, #floatBar, #selbar, .notePop, dialog'))return false;
+  if(t.closest('.textLayer span')&&inkAt(x,y))return false; /* double-click on a real word = select it */
+  try{getSelection().removeAllRanges()}catch(_){ }hideSelbar();
+  toggleFs(!document.body.classList.contains('read'));return true;
+}
+viewer.addEventListener('dblclick',e=>{if(Date.now()-lastDbl<700){e.preventDefault();return}if(dblToggle(e.clientX,e.clientY,e.target))e.preventDefault()});
+let tap0=null;
+viewer.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')e.target._td={x:e.clientX,y:e.clientY,t:Date.now()}},true);
+viewer.addEventListener('pointerup',e=>{
+  if(e.pointerType!=='touch')return;const d=e.target._td;if(!d||Math.hypot(e.clientX-d.x,e.clientY-d.y)>12||Date.now()-d.t>300){tap0=null;return}
+  const now=Date.now();
+  if(tap0&&now-tap0.t<380&&Math.hypot(e.clientX-tap0.x,e.clientY-tap0.y)<40){tap0=null;if(dblToggle(e.clientX,e.clientY,e.target))lastDbl=Date.now();return}
+  tap0={x:e.clientX,y:e.clientY,t:now};
+},true);
 /* read aloud */
 let speaking=false;
 function stopRead(){speaking=false;try{speechSynthesis.cancel()}catch(e){}$('#readChip').hidden=true}
