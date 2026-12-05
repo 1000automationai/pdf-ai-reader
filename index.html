@@ -238,6 +238,16 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 #testMsg{font-size:14px;min-height:1.5em}
 details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;font-weight:650;min-height:32px}
 </style>
+<dialog id="moreDlg">
+  <div class="dHead"><h2 id="moreTitle">Keep going with AI</h2><button class="ib" id="moreClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="dBody">
+    <p id="moreWhy" style="margin:0"></p>
+    <button class="prov" id="moreOR" type="button" style="text-align:start;min-height:64px"><b>Connect with OpenRouter <span style="font-weight:500;color:var(--acc)">· recommended</span></b><small>One login (Google, GitHub or email). Free models included, or use ChatGPT, Claude, Gemini and Grok models with your own credits.</small></button>
+    <button class="prov" id="morePuter" type="button" style="text-align:start;min-height:64px"><b>Continue with Puter</b><small>One login in a pop-up, no setup. GPT, Claude, Gemini and more; usage comes from your Puter account.</small></button>
+    <button class="prov" id="moreLater" type="button" style="text-align:start"><b id="moreLaterT">Come back tomorrow</b><small id="moreLaterS">You get 10 free answers every day.</small></button>
+    <p class="help" style="margin:0">Already have an API key from Google, OpenAI, Anthropic or xAI? <a href="#" id="moreKey">Paste your own key</a>.</p>
+  </div>
+</dialog>
 <dialog id="freeDlg">
   <div class="dHead"><h2>Before you use Free AI</h2><button class="ib" id="freeClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="dBody">
@@ -270,6 +280,9 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
       <b>Free AI needs no setup.</b> You get <b id="freeLimTxt">10</b> AI answers a day, powered by Google Gemini’s free service.<br>
       Please don’t use it with private or confidential documents: Google may use and review what is sent to its free service. Free AI is for users aged 18 and over, and is not available in the EU, UK or Switzerland.
       Want unlimited use or more privacy? Choose another AI above and add your own key. <a href="privacy.html" target="_blank" rel="noopener">Privacy &amp; terms</a></div>
+    <div id="connWrap" hidden style="background:var(--acc2);border-radius:12px;padding:12px 14px">
+      <div id="connTxt" style="font-size:14.5px;margin-bottom:10px"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="aiConnBtn" type="button">Connect</button><button class="btn" id="discBtn2" type="button" hidden>Disconnect</button></div></div>
     <div id="keyWrap"><label for="keyIn">2. Paste your API key</label>
       <div class="row2"><input id="keyIn" type="password" autocomplete="off" spellcheck="false" placeholder="Paste key here"><button class="btn" id="keyShow" type="button">Show</button></div>
       <div class="help" id="keyHelp"></div></div>
@@ -309,18 +322,21 @@ const narrow=()=>innerWidth<=860;
 const FREE_URL='https://pdf-ai-proxy.1000automation-ai.workers.dev';   // address of the free-AI service (Cloudflare Worker), filled in after it is set up
 const PROV={
   free:{name:'Free AI',sub:'10 answers a day · no setup',model:'gemini-3.1-flash-lite',free:true},
+  openrouter:{name:'OpenRouter',sub:'1-click login · free models',model:'openrouter/free',connect:true,base:'https://openrouter.ai/api/v1',key:'https://openrouter.ai/settings/keys'},
+  puter:{name:'Puter',sub:'1-click login · GPT, Claude, Gemini',model:'',puter:true,key:'https://puter.com'},
   anthropic:{name:'Claude',sub:'by Anthropic',model:'claude-haiku-5-5',key:'https://console.anthropic.com/settings/keys',ph:'sk-ant-…'},
   openai:{name:'ChatGPT',sub:'by OpenAI',model:'gpt-6-luna',key:'https://platform.openai.com/api-keys',ph:'sk-…',base:'https://api.openai.com/v1'},
   gemini:{name:'Gemini',sub:'by Google · has a free tier',model:'gemini-3.6-flash',key:'https://aistudio.google.com/apikey',ph:'AIza…'},
   xai:{name:'Grok',sub:'by xAI',model:'grok-4.3',key:'https://console.x.ai',ph:'xai-…',base:'https://api.x.ai/v1'},
-  custom:{name:'Other',sub:'OpenRouter or similar',model:'',key:'https://openrouter.ai/keys',ph:'sk-or-…'}
+  custom:{name:'Other',sub:'any OpenAI-style service',model:'',key:'https://openrouter.ai/keys',ph:'sk-or-…'}
 };
 let S={provider:'free',keys:{},models:{},base:'https://openrouter.ai/api/v1',ctx:'near',freeOk:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem('pdfai.settings')||'{}'))}catch(e){}
 const saveS=()=>{try{localStorage.setItem('pdfai.settings',JSON.stringify(S))}catch(e){}};
 if(!PROV[S.provider])S.provider='free';
-const model=()=>S.provider==='free'?'10 a day':(S.models[S.provider]||PROV[S.provider].model);
-const ready=()=>S.provider==='free'?!!FREE_URL:(!!S.keys[S.provider]&&!!model());
+const model=()=>S.provider==='free'?'10 a day':S.provider==='puter'?(S.models.puter||'automatic'):(S.models[S.provider]||PROV[S.provider].model);
+const ready=()=>S.provider==='free'?!!FREE_URL:S.provider==='puter'?!!S.puterOn:(!!S.keys[S.provider]&&!!model());
+const noKeyProv=p=>!!(PROV[p]&&(PROV[p].connect||PROV[p].puter||PROV[p].free));
 let CID='';try{CID=localStorage.getItem('pdfai.cid')||'';if(!CID){CID=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('pdfai.cid',CID)}}catch(e){CID=Math.random().toString(36).slice(2)+Date.now().toString(36)}
 let freeLeft=null,freeLimit=10;
 function freeSay(t){const m=t.remaining;if(typeof m==='number')freeLeft=m;if(t.limit)freeLimit=t.limit}
@@ -329,7 +345,7 @@ async function freeFetch(path,body){
   let r;try{r=await fetch(FREE_URL+path,{method:body?'POST':'GET',headers:{'content-type':'application/json','x-client-id':CID},body:body?JSON.stringify(body):undefined})}
   catch(e){throw new Error('Could not reach Free AI. Check your internet and try again.')}
   const j=await r.json().catch(()=>({}));freeSay(j);
-  if(!r.ok)throw new Error(j.message||j.error||('Free AI error '+r.status));
+  if(!r.ok){const e=new Error(j.message||j.error||('Free AI error '+r.status));e.code=j.error;throw e}
   return j;
 }
 
@@ -350,11 +366,18 @@ async function callAI(system,history,opt={}){
   const p=opt.provider||S.provider;
   if(p==='free'){const j=await freeFetch('/chat',{system:system.slice(0,40000),messages:history.slice(-10)});return j.text}
   const key=(opt.key??S.keys[p])||'',mdl=opt.model||S.models[p]||PROV[p].model;
-  if(!key)throw new Error('No API key yet. Tap the gear icon to set up AI.');
+  if(!key&&p!=='puter')throw new Error(p==='openrouter'?'OpenRouter is not connected yet. Open Settings and tap Connect.':'No API key yet. Tap the gear icon to set up AI.');
   const msgs=[];
   for(const m of history){const c=m.content;if(msgs.length&&msgs.at(-1).role===m.role)msgs.at(-1).content+='\n\n'+c;else msgs.push({role:m.role,content:c})}
   while(msgs.length&&msgs[0].role!=='user')msgs.shift();
   try{
+    if(p==='puter'){
+      await loadPuter();
+      const r=await window.puter.ai.chat([{role:'system',content:system},...msgs],false,Object.assign({normalize:true},S.models.puter?{model:S.models.puter}:{}));
+      let c=r&&r.message&&r.message.content;
+      if(Array.isArray(c))c=c.map(x=>x.text||'').join('');
+      return c||(typeof r==='string'?r:'(empty reply)');
+    }
     if(p==='anthropic'){
       const j=await jr(await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:mdl,max_tokens:1500,system,messages:msgs})}));
       return (j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n')||'(empty reply)';
@@ -365,7 +388,9 @@ async function callAI(system,history,opt={}){
       return t||(j.promptFeedback?.blockReason?'The AI declined to answer ('+j.promptFeedback.blockReason+').':'(empty reply)');
     }
     const base=(p==='custom'?S.base:PROV[p].base).replace(/\/+$/,'');
-    const j=await jr(await fetch(base+'/chat/completions',{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+key},body:JSON.stringify({model:mdl,messages:[{role:'system',content:system},...msgs]})}));
+    const hd={'content-type':'application/json','authorization':'Bearer '+key};
+    if(p==='openrouter'){hd['HTTP-Referer']='https://1000automationai.github.io/pdf-ai-reader/';hd['X-Title']='PDF AI Reader'}
+    const j=await jr(await fetch(base+'/chat/completions',{method:'POST',headers:hd,body:JSON.stringify({model:mdl,messages:[{role:'system',content:system},...msgs]})}));
     return j.choices?.[0]?.message?.content||'(empty reply)';
   }catch(e){
     if(e instanceof TypeError)throw new Error('Could not reach '+PROV[p].name+'. Check your internet. If it keeps failing, this service may block apps running in a browser — try “Other” with OpenRouter.');
@@ -411,6 +436,7 @@ async function openBytes(buf,name,item){
     chat=(await DB.get('chat:'+fp))||[];
     hls=(await DB.get('hl:'+fp))||[];
     const last=(await DB.get('pos:'+fp))||1;
+    curItemId=item?item.id:'';
     if(item){item.fp=fp;item.n=pdf.numPages;item.opened=Date.now();libSave()}
     await buildPages();
     document.body.classList.add('hasDoc');
@@ -587,7 +613,10 @@ async function send(text,show){
       'DOCUMENT TEXT ('+ctx.label+'):\n'+ctx.text;
     const reply=await callAI(system,chat.slice(-16).map(m=>({role:m.role,content:m.content})));
     chat.push({role:'assistant',content:reply});
-  }catch(e){chat.push({role:'assistant',content:e.message||String(e),err:true})}
+  }catch(e){
+    chat.push({role:'assistant',content:e.message||String(e),err:true});
+    if(['limit','pool','region'].includes(e.code)){lastFailed=[text,show];setTimeout(()=>openMore(e.code),400)}
+  }
   sending=false;$('#sendBtn').disabled=false;updStatus();
   DB.set('chat:'+doc.fp,chat.filter(m=>!m.err));
   renderChat();
@@ -949,8 +978,18 @@ if(S.provider==='free'&&FREE_URL)freeFetch('/status').then(()=>{updStatus();updC
 let dp=S.provider;
 function paintSettings(){
   $('#provs').innerHTML=Object.entries(PROV).map(([k,v])=>'<button type="button" class="prov" data-p="'+k+'" aria-pressed="'+(k===dp)+'"><b>'+v.name+'</b><small>'+v.sub+'</small></button>').join('');
-  const P=PROV[dp],isFree=dp==='free';
-  $('#freeWrap').hidden=!isFree;$('#keyWrap').hidden=isFree;$('#modelWrap').hidden=isFree;$('#freeLimTxt').textContent=freeLimit;
+  const P=PROV[dp],isFree=dp==='free',isConn=!!(P.connect||P.puter);
+  $('#freeWrap').hidden=!isFree;$('#keyWrap').hidden=isFree||isConn;$('#modelWrap').hidden=isFree;$('#freeLimTxt').textContent=freeLimit;
+  $('#connWrap').hidden=!isConn;
+  if(isConn){
+    const on=dp==='puter'?!!S.puterOn:!!S.keys[dp];
+    $('#connTxt').innerHTML=dp==='puter'
+      ?(on?'✓ <b>Connected to Puter.</b> Usage comes from your Puter account.':'Sign in to your Puter account (or create one) in a pop-up. No key needed.')
+      :(on?'✓ <b>Connected to OpenRouter.</b> The default model <b>openrouter/free</b> costs nothing; choose another model below if you have OpenRouter credits.':'Log in to OpenRouter (or create a free account) and come straight back here. No key to copy.');
+    $('#aiConnBtn').textContent=on?'Reconnect':(dp==='puter'?'Sign in with Puter':'Connect with OpenRouter');
+    $('#discBtn2').hidden=!on;
+    if(dp==='puter')preloadPuter();
+  }
   if(isFree){$('#baseWrap').hidden=true;$('#ctxSel').value=S.ctx;$('#testMsg').textContent='';return}
   $('#keyIn').value=S.keys[dp]||'';$('#keyIn').placeholder=P.ph;
   $('#modelIn').value=S.models[dp]||P.model;$('#modelIn').placeholder=dp==='custom'?'e.g. google/gemini-3.6-flash':'';
@@ -960,7 +999,7 @@ function paintSettings(){
 }
 function openSettings(){dp=S.provider;paintSettings();$('#setDlg').showModal()}
 function openSettingsAt(p){dp=p;paintSettings();if(!$('#setDlg').open)$('#setDlg').showModal()}
-function grab(){if(dp==='free'){S.ctx=$('#ctxSel').value;return}S.keys[dp]=$('#keyIn').value.trim();S.models[dp]=$('#modelIn').value.trim();if(dp==='custom')S.base=$('#baseIn').value.trim()||S.base;S.ctx=$('#ctxSel').value}
+function grab(){if(dp==='free'){S.ctx=$('#ctxSel').value;return}if(PROV[dp].connect||PROV[dp].puter){S.models[dp]=$('#modelIn').value.trim();S.ctx=$('#ctxSel').value;return}S.keys[dp]=$('#keyIn').value.trim();S.models[dp]=$('#modelIn').value.trim();if(dp==='custom')S.base=$('#baseIn').value.trim()||S.base;S.ctx=$('#ctxSel').value}
 $('#provs').addEventListener('click',e=>{const b=e.target.closest('.prov');if(!b)return;grab();dp=b.dataset.p;paintSettings()});
 $('#setBtn').onclick=openSettings;$('#aiSetup').onclick=openSettings;
 $('#setClose').onclick=()=>{grab();S.provider=dp;saveS();$('#setDlg').close()};
@@ -968,7 +1007,8 @@ $('#setDlg').addEventListener('close',()=>{updStatus();updCtx()});
 $('#keyShow').onclick=e=>{const k=$('#keyIn');k.type=k.type==='password'?'text':'password';e.target.textContent=k.type==='password'?'Show':'Hide'};
 $('#ctxSel').onchange=()=>{S.ctx=$('#ctxSel').value;saveS()};
 $('#loadModels').onclick=async()=>{
-  grab();if(dp==='free')return;const k=S.keys[dp];if(!k){$('#testMsg').textContent='Paste your key first.';return}
+  grab();if(dp==='free')return;if(dp==='puter'){$('#testMsg').textContent='Leave the model empty for automatic, or type a model name from puter.com.';return}
+  const k=S.keys[dp];if(!k){$('#testMsg').textContent=dp==='openrouter'?'Connect OpenRouter first.':'Paste your key first.';return}
   $('#testMsg').textContent='Loading models…';
   try{const ids=await listModels(dp,k);$('#modelList').innerHTML=ids.map(i=>'<option value="'+esc(i)+'">').join('');$('#testMsg').textContent=ids.length+' models found — tap the Model box to pick one.';$('#modelIn').value='';$('#modelIn').focus()}
   catch(e){$('#testMsg').textContent=e instanceof TypeError?'Could not load the list from this service. You can still type a model name.':e.message}
@@ -976,7 +1016,8 @@ $('#loadModels').onclick=async()=>{
 $('#testBtn').onclick=async()=>{
   grab();S.provider=dp;saveS();
   if(dp==='free'){$('#testMsg').textContent='Checking…';try{const j=await freeFetch('/status');$('#testMsg').textContent=j.poolOpen===false?'Free AI is busy today — try tomorrow, or add your own key.':'✓ Free AI is ready — '+j.remaining+' of '+j.limit+' answers left today.'}catch(e){$('#testMsg').textContent='✗ '+e.message}updStatus();updCtx();return}
-  if(!S.keys[dp]){$('#testMsg').textContent='Paste your API key first.';return}
+  if(dp==='puter'&&!S.puterOn){$('#testMsg').textContent='Sign in with Puter first.';return}
+  if(dp!=='puter'&&!S.keys[dp]){$('#testMsg').textContent=dp==='openrouter'?'Connect OpenRouter first.':'Paste your API key first.';return}
   if(!model()){$('#testMsg').textContent='Type or pick a model name.';return}
   $('#testMsg').textContent='Testing…';$('#testBtn').disabled=true;
   try{const r=await callAI('Reply with exactly: OK',[{role:'user',content:'Say OK'}]);$('#testMsg').textContent='✓ Working! '+PROV[dp].name+' replied: '+r.slice(0,40)}
@@ -990,12 +1031,77 @@ $('#useCode').onclick=()=>{
   catch(e){$('#testMsg').textContent='That code did not work — copy it again in full.'}
 };
 
+/* ---------- one-click connections: OpenRouter (login + PKCE) and Puter ---------- */
+let lastFailed=null,curItemId='';
+const b64url=a=>btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const APP_URL=location.origin+location.pathname;
+async function orConnect(){
+  try{
+    const v=b64url(crypto.getRandomValues(new Uint8Array(32)));
+    const ch=b64url(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))));
+    localStorage.setItem('pdfai.orv',v);
+    localStorage.setItem('pdfai.resume',JSON.stringify({item:curItemId||'',retry:lastFailed}));
+    location.href='https://openrouter.ai/auth?callback_url='+encodeURIComponent(APP_URL)+'&code_challenge='+ch+'&code_challenge_method=S256&key_label='+encodeURIComponent('PDF AI Reader');
+  }catch(e){toast('Could not start the OpenRouter login: '+e.message,5000)}
+}
+async function orFinish(code){
+  const v=localStorage.getItem('pdfai.orv');history.replaceState(null,'',APP_URL);
+  if(!v){toast('That login link has expired. Please tap Connect again.',5000);return false}
+  busy('Connecting to OpenRouter…');
+  try{
+    const r=await fetch('https://openrouter.ai/api/v1/auth/keys',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code,code_verifier:v,code_challenge_method:'S256'})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.key)throw new Error(j.error?.message||j.message||('error '+r.status));
+    S.keys.openrouter=j.key;if(!S.models.openrouter)S.models.openrouter='openrouter/free';S.provider='openrouter';saveS();
+    localStorage.removeItem('pdfai.orv');busy(false);toast('✓ Connected to OpenRouter',3500);return true;
+  }catch(e){busy(false);toast('OpenRouter connection failed: '+e.message+'. Please try again.',6000);return false}
+}
+let puterP=null;
+function loadPuter(){if(window.puter)return Promise.resolve();if(!puterP)puterP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://js.puter.com/v2/';s.onload=()=>res();s.onerror=()=>{puterP=null;rej(new Error('Could not load Puter. Check your internet.'))};document.head.appendChild(s)});return puterP}
+function preloadPuter(){loadPuter().catch(()=>{})}
+async function puterConnect(){
+  try{
+    if(!window.puter)await loadPuter();
+    if(!(window.puter.auth.isSignedIn&&window.puter.auth.isSignedIn()))await window.puter.auth.signIn();
+    S.puterOn=true;S.provider='puter';saveS();toast('✓ Connected to Puter',3500);return true;
+  }catch(e){toast('Puter sign-in did not finish. If no window opened, allow pop-ups for this site and try again.',6000);return false}
+}
+function retryLast(){
+  const f=lastFailed;lastFailed=null;if(!f||!pdf)return;
+  chat=chat.filter(m=>!m.err);if(chat.length&&chat.at(-1).role==='user')chat.pop();
+  send(f[0],f[1]);
+}
+function openMore(code){
+  const why={limit:'You’ve used today’s '+freeLimit+' free AI answers.',pool:'Today’s free AI answers for everyone are used up.',region:'Free AI isn’t available in your country, but you can still use AI.'}[code]||'Choose how you’d like to use AI.';
+  $('#moreTitle').textContent=code==='region'?'Use AI in your country':'Keep going with AI';
+  $('#moreWhy').textContent=why+' Connect an AI account in one login — it takes under a minute:';
+  $('#moreLater').hidden=code==='region';
+  preloadPuter();
+  if(!$('#moreDlg').open)$('#moreDlg').showModal();
+}
+$('#moreClose').onclick=()=>$('#moreDlg').close();
+$('#moreLater').onclick=()=>$('#moreDlg').close();
+$('#moreOR').onclick=()=>orConnect();
+$('#morePuter').onclick=async()=>{if(await puterConnect()){$('#moreDlg').close();updStatus();updCtx();retryLast()}};
+$('#moreKey').onclick=e=>{e.preventDefault();$('#moreDlg').close();openSettingsAt('gemini')};
+$('#aiConnBtn').onclick=async()=>{grab();if(dp==='puter'){if(await puterConnect())paintSettings();updStatus()}else orConnect()};
+$('#discBtn2').onclick=async()=>{if(dp==='puter'){try{window.puter&&window.puter.auth.signOut()}catch(e){}S.puterOn=false}else{delete S.keys[dp]}if(S.provider===dp)S.provider='free';saveS();paintSettings();updStatus();updCtx()};
+
 /* ---------- start ---------- */
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 if('launchQueue' in window)launchQueue.setConsumer(async p=>{if(p.files?.length){const list=[];for(const fh of p.files){const f=await fh.getFile();list.push({buf:await f.arrayBuffer(),name:f.name,src:''})}await libReady;askSave(list)}});
 const qs=new URLSearchParams(location.search);
 const libReady=libLoad();
-libReady.then(showHome).then(()=>{if(qs.get('url')){$('#linkIn').value=qs.get('url');openLink(qs.get('url'))}});
+libReady.then(showHome).then(async()=>{
+  if(qs.get('url')){$('#linkIn').value=qs.get('url');openLink(qs.get('url'));return}
+  if(qs.get('code')){
+    const ok=await orFinish(qs.get('code'));updStatus();
+    let rs=null;try{rs=JSON.parse(localStorage.getItem('pdfai.resume')||'null')}catch(e){}
+    localStorage.removeItem('pdfai.resume');
+    const it=rs&&rs.item&&LIB.data.items.find(i=>i.id===rs.item);
+    if(it){try{const buf=await libBytes(it);await openBytes(buf,it.name,it);openSide('chat');if(ok&&rs.retry){lastFailed=rs.retry;retryLast()}}catch(e){}}
+  }
+});
 }
 </script>
 </body>

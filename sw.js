@@ -1,5 +1,5 @@
 // Keeps the app working offline and loading fast. Bump the version after editing index.html.
-const CACHE = 'pdfai-v4';
+const CACHE = 'pdfai-v5';
 const SHELL = ['./', './index.html', './privacy.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
