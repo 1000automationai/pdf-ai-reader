@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0f3d3e">
+<title>PDF AI Reader</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;
+--chrome:light-dark(#ffffff,#16191d);--chrome2:light-dark(#f3f5f6,#1f2328);--line:light-dark(#dde2e5,#2c3238);
+--ink:light-dark(#14191d,#e8ecef);--mute:light-dark(#5c6870,#9aa6ae);--desk:light-dark(#e4e8ea,#0e1012);
+--acc:#0f766e;--acc2:light-dark(#e2f3f1,#12302d);--hl:rgba(255,206,0,.45)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--desk);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:grid;grid-template-rows:auto 1fr;height:100dvh;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.ib{display:inline-grid;place-items:center;width:44px;height:44px;border:0;background:none;border-radius:10px;flex:none}
+.ib:hover{background:var(--chrome2)}.ib svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--chrome);font-weight:600;display:inline-flex;align-items:center;gap:8px;justify-content:center}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn:disabled{opacity:.5}
+:focus-visible{outline:3px solid #14b8a6;outline-offset:2px}
+input[type=text],input[type=url],input[type=password],select,textarea{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--chrome);font-size:16px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;align-items:center;gap:4px;padding:4px 6px;background:var(--chrome);border-bottom:1px solid var(--line);padding-top:max(4px,env(safe-area-inset-top))}
+#title{flex:1;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
+#pageBox{align-items:center;gap:4px;color:var(--mute);font-size:14px;white-space:nowrap}
+#pageIn{width:56px;min-height:36px;padding:4px;text-align:center}
+.docOnly{display:none!important}body.hasDoc .docOnly{display:inline-grid!important}body.hasDoc #pageBox.docOnly{display:flex!important}
+#aiBtn{width:auto;padding:0 12px;gap:6px;display:none;grid-auto-flow:column;background:var(--acc);color:#fff;font-weight:650}
+body.hasDoc #aiBtn{display:inline-grid}#aiBtn:hover{background:#0b5f58}
+@media(max-width:600px){#zoomOut,#zoomIn,#nightBtn{display:none!important}#aiBtn span,#installBtn span{display:none}#pageIn{width:46px}}
+</style>
+<header>
+  <button class="ib" id="homeBtn" title="Home / open another PDF" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></button>
+  <div id="title">PDF AI Reader</div>
+  <div id="pageBox" class="docOnly"><input id="pageIn" type="text" inputmode="numeric" aria-label="Page number"><span id="pageCount">/ 0</span></div>
+  <button class="ib docOnly" id="zoomOut" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M20 20l-4-4"/></svg></button>
+  <button class="ib docOnly" id="zoomIn" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M11 8v6M20 20l-4-4"/></svg></button>
+  <button class="ib docOnly" id="nightBtn" title="Night reading (dark pages)" aria-label="Night pages"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
+  <button class="ib" id="installBtn" hidden title="Install as an app" aria-label="Install app" style="width:auto;padding:0 10px;gap:6px;grid-auto-flow:column;font-weight:650;font-size:14px"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Install app</span></button>
+  <button class="ib" id="setBtn" title="AI settings" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  <button class="ib" id="aiBtn" title="Open AI chat" aria-label="Open AI chat"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg><span>Ask AI</span></button>
+</header>
+
+<style>
+main{display:flex;overflow:hidden;position:relative}
+#viewer{flex:1;overflow:auto;position:relative;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
+#pages{padding:12px 8px 40vh;transform-origin:50% 0}
+.page{position:relative;margin:0 auto 14px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18),0 6px 18px rgba(0,0,0,.08)}
+.page canvas{position:absolute;inset:0;width:100%;height:100%}
+.page .pn{position:absolute;left:50%;top:50%;translate:-50% -50%;color:#9aa;font-size:14px}
+body.night .page{background:#111}body.night .page canvas{filter:invert(.92) hue-rotate(180deg)}
+.hlL{position:absolute;inset:0;pointer-events:none;z-index:1}
+.hlL i{position:absolute;background:var(--hl);mix-blend-mode:multiply;border-radius:2px}
+body.night .hlL i{mix-blend-mode:screen;background:rgba(255,206,0,.35)}
+.textLayer{position:absolute;inset:0;overflow:clip;line-height:1;letter-spacing:normal;word-spacing:normal;text-align:initial;text-size-adjust:none;-webkit-text-size-adjust:none;forced-color-adjust:none;transform-origin:0 0;z-index:2;caret-color:transparent;--scale-round-x:1px;--scale-round-y:1px;--min-font-size:1;--text-scale-factor:calc(var(--total-scale-factor) * var(--min-font-size));--min-font-size-inv:calc(1 / var(--min-font-size))}
+.textLayer :is(span,br){color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0 0;user-select:text}
+.textLayer>:not(.markedContent),.textLayer .markedContent span:not(.markedContent){z-index:1;--font-height:0;font-size:calc(var(--text-scale-factor) * var(--font-height));--scale-x:1;--rotate:0deg;transform:rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv))}
+.textLayer .markedContent{display:contents}
+.textLayer .endOfContent{display:block;position:absolute;inset:100% 0 0;z-index:0;cursor:default;user-select:none}
+.textLayer ::selection{background:rgba(15,118,110,.35)}
+</style>
+<main>
+<div id="viewer">
+
+<style>
+#home{max-width:880px;margin:0 auto;padding:clamp(20px,5vw,56px) 16px 60px}
+#home h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 10px;text-wrap:balance}
+#home .lead{color:var(--mute);margin:0 0 28px;max-width:60ch}
+.openGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:14px}
+@media(max-width:640px){.openGrid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--chrome);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card h2{font-size:17px;margin:0 0 4px}.card p{margin:0 0 14px;color:var(--mute);font-size:14px}
+#drop{display:grid;place-items:center;text-align:center;border:2px dashed var(--line);border-radius:16px;min-height:190px;cursor:pointer;background:var(--chrome)}
+#drop.over{border-color:var(--acc);background:var(--acc2)}
+#drop svg{width:44px;height:44px;stroke:var(--acc);fill:none;stroke-width:1.6}
+.linkRow{display:flex;gap:8px}.linkRow input{flex:1}
+#linkMsg{font-size:14px;margin-top:10px;color:var(--mute)}#linkMsg a{color:var(--acc)}
+#aiStatus{display:flex;gap:12px;align-items:center;margin-top:14px}
+#aiStatus .dot{width:10px;height:10px;border-radius:50%;background:#d97706;flex:none}#aiStatus.ok .dot{background:#16a34a}
+#aiStatus div{flex:1;font-size:15px}
+#lib{margin-top:34px}
+.libHead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.libHead h2{font-size:22px;margin:0;flex:1}
+#libSearch{max-width:260px}
+.libGrid{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:start}
+#folders{display:grid;gap:4px}
+.fold{display:flex;justify-content:space-between;gap:8px;border:0;background:none;text-align:start;min-height:44px;padding:0 12px;border-radius:10px;align-items:center;font-weight:550}
+.fold:hover{background:var(--chrome)}.fold[aria-current=true]{background:var(--acc);color:#fff}
+.fold span{opacity:.7;font-size:14px}
+.fold.add{color:var(--acc);font-weight:650}
+#folderForm{display:flex;gap:6px}#folderForm input{min-height:40px}
+.listHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;min-height:40px}
+.listHead b{flex:1;font-size:17px}
+.sm{min-height:36px;padding:0 12px;font-size:14px;border-radius:9px}
+#libList{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#libList li{display:flex;align-items:center;gap:6px;background:var(--chrome);border:1px solid var(--line);border-radius:12px;padding:4px 6px 4px 14px;flex-wrap:wrap}
+#libList button.open{flex:1 1 220px;text-align:start;background:none;border:0;padding:8px 0;min-height:44px;font-weight:600;overflow-wrap:anywhere}
+#libList small{display:block;color:var(--mute);font-size:13px;font-weight:400}
+#libList select{width:auto;min-height:36px;padding:4px 8px;font-size:14px;max-width:150px}
+.del{border:0;background:none;color:var(--mute);min-height:36px;padding:0 10px;border-radius:9px;font-size:14px}.del.arm{background:#b91c1c;color:#fff}
+.emptyLib{color:var(--mute);padding:18px;border:1px dashed var(--line);border-radius:12px;text-align:center}
+#storeLine{margin-top:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--mute);background:var(--chrome);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+#storeLine span{flex:1 1 240px}
+#storeLine.warn{border-color:#d97706;background:light-dark(#fff7ed,#2a1d0c);color:var(--ink)}
+#installCard{margin-top:18px}
+#home.back h1,#home.back .lead{display:none}#home.back #drop{min-height:130px}
+@media(max-width:640px){.libGrid{grid-template-columns:minmax(0,1fr)}#folders{display:flex;overflow-x:auto;gap:6px;padding-bottom:4px}.fold{flex:none;border:1px solid var(--line);background:var(--chrome)}#libSearch{max-width:none}#folderForm{flex:none}}
+</style>
+<section id="home">
+  <h1>Read any PDF with an AI tutor beside you.</h1>
+  <p class="lead">Open a file from this device or paste a link. Select any word or sentence and tap <b>Explain</b> — the answer appears in a chat that stays with that document.</p>
+  <div class="openGrid">
+    <label id="drop" tabindex="0">
+      <div><svg viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M12 17v-6M9 14l3-3 3 3"/></svg>
+      <div style="font-weight:650;margin-top:8px">Add PDFs to your library</div>
+      <div style="color:var(--mute);font-size:14px">Tap to choose (several at once is fine), or drop files here</div></div>
+      <input id="fileIn" type="file" accept="application/pdf,.pdf" multiple hidden>
+    </label>
+    <div class="card">
+      <h2>Open from a link</h2>
+      <p>Paste the web address of a PDF.</p>
+      <form class="linkRow" id="linkForm"><input id="linkIn" type="url" placeholder="https://example.com/file.pdf" required><button class="btn pri">Open</button></form>
+      <div id="linkMsg"></div>
+      <div id="aiStatus"><span class="dot"></span><div id="aiStatusTxt">AI is not set up yet.</div><button class="btn" id="aiSetup">Set up</button></div>
+    </div>
+  </div>
+  <section id="lib">
+    <div class="libHead"><h2>My library</h2><input id="libSearch" type="text" placeholder="Search your PDFs…" aria-label="Search library"></div>
+    <div class="libGrid">
+      <nav id="folders" aria-label="Folders"></nav>
+      <div>
+        <div class="listHead"><b id="listTitle">All PDFs</b><span id="folderTools" hidden><button class="btn sm" id="renFolder" type="button">Rename</button> <button class="btn sm del" id="delFolder" type="button">Delete folder</button></span></div>
+        <ul id="libList"></ul>
+      </div>
+    </div>
+    <div id="storeLine"></div>
+  </section>
+  <div class="card" id="installCard" hidden><h2>Use it as a normal app</h2><p id="installTxt" style="margin:0"></p></div>
+</section>
+<div id="pages" hidden></div>
+</div>
+
+<style>
+#side{width:420px;flex:none;background:var(--chrome);border-left:1px solid var(--line);display:flex;flex-direction:column}
+@media(max-width:860px){#side{position:fixed;inset:0;width:auto;z-index:30;border:0;padding-top:env(safe-area-inset-top)}}
+.sideHead{display:flex;align-items:center;gap:4px;padding:4px 6px;border-bottom:1px solid var(--line)}
+.tabs{flex:1;display:flex;gap:4px}
+.tab{border:0;background:none;min-height:44px;padding:0 12px;border-radius:10px;font-weight:650;color:var(--mute)}
+.tab[aria-selected=true]{background:var(--acc2);color:var(--acc)}
+#msgs{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+.m{max-width:92%;padding:10px 14px;border-radius:14px;overflow-wrap:anywhere}
+.m.u{align-self:flex-end;background:var(--acc);color:#fff;border-bottom-right-radius:4px;white-space:pre-wrap}
+.m.a{align-self:flex-start;background:var(--chrome2);border-bottom-left-radius:4px}
+.m.a p{margin:0 0 .6em}.m.a p:last-child{margin:0}.m.a ul,.m.a ol{margin:0 0 .6em;padding-left:1.3em}
+.m.a pre{background:rgba(0,0,0,.08);padding:8px;border-radius:8px;overflow-x:auto;font-size:14px}
+.m.a code{font-size:.92em}.m.a h3,.m.a h4{margin:.4em 0;font-size:16px}
+.m.err{background:light-dark(#fdecec,#3a1717);color:light-dark(#9b1c1c,#fca5a5)}
+.m .tools{display:flex;gap:6px;margin-top:6px}.m .tools button{border:0;background:none;color:var(--mute);font-size:13px;padding:4px 6px;min-height:32px}
+.typing span{display:inline-block;width:7px;height:7px;margin:0 2px;border-radius:50%;background:var(--mute);animation:b 1s infinite}
+.typing span:nth-child(2){animation-delay:.15s}.typing span:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,80%,100%{opacity:.3}40%{opacity:1}}
+.empty{color:var(--mute);text-align:center;margin:auto 0;padding:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
+.chip{border:1px solid var(--line);background:var(--chrome);border-radius:999px;padding:8px 14px;min-height:40px;font-size:14px}
+.composer{border-top:1px solid var(--line);padding:10px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.composer form{display:flex;gap:8px;align-items:flex-end}
+#q{resize:none;max-height:160px;min-height:46px}
+.ctxLine{font-size:12.5px;color:var(--mute);margin-top:6px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ctxLine button{border:0;background:none;color:var(--mute);text-decoration:underline;font-size:12.5px;padding:0}
+#hlList{flex:1;overflow:auto;padding:14px;list-style:none;margin:0;display:grid;gap:10px;align-content:start}
+#hlList li{border-left:4px solid #f5c400;background:var(--chrome2);border-radius:8px;padding:10px 12px}
+#hlList q{display:block;font-size:15px}#hlList .row{display:flex;gap:6px;align-items:center;margin-top:6px;color:var(--mute);font-size:13px}
+#hlList .row button{border:1px solid var(--line);background:var(--chrome);border-radius:8px;min-height:36px;padding:0 10px;font-size:13px}
+</style>
+<aside id="side" hidden aria-label="AI panel">
+  <div class="sideHead">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tabChat" aria-selected="true">AI chat</button>
+      <button class="tab" role="tab" id="tabHl" aria-selected="false">Highlights <span id="hlCount"></span></button>
+    </div>
+    <button class="ib" id="sideClose" title="Close panel" aria-label="Close panel"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div id="chatPane" style="display:flex;flex-direction:column;flex:1;overflow:hidden">
+    <div id="msgs"></div>
+    <div class="composer">
+      <form id="qForm"><textarea id="q" rows="1" placeholder="Ask anything about this PDF…"></textarea><button class="btn pri" id="sendBtn" aria-label="Send"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
+      <div class="ctxLine"><span id="ctxInfo"></span><button id="clearChat" type="button">Clear chat</button></div>
+    </div>
+  </div>
+  <ul id="hlList" hidden></ul>
+</aside>
+</main>
+
+<style>
+#selbar{position:fixed;z-index:40;display:flex;gap:2px;padding:4px;background:#1c2226;color:#fff;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+#selbar button{border:0;background:none;color:#fff;min-height:44px;padding:0 12px;border-radius:9px;font-size:14px;font-weight:600;white-space:nowrap}
+#selbar button:hover{background:#ffffff1f}
+#selbar .ai{background:var(--acc)}#selbar .ai:hover{background:#0b5f58}
+#toast{position:fixed;left:50%;bottom:24px;translate:-50% 0;background:#1c2226;color:#fff;padding:10px 16px;border-radius:10px;z-index:60;font-size:14px;max-width:90vw}
+#busy{position:fixed;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.25);z-index:55}
+#busy div{background:var(--chrome);padding:16px 22px;border-radius:12px;font-weight:600}
+</style>
+<div id="selbar" hidden>
+  <button data-a="copy">Copy</button>
+  <button data-a="hl">Highlight</button>
+  <button data-a="explain" class="ai">✦ Explain</button>
+  <button data-a="ask">Ask AI…</button>
+</div>
+<div id="toast" hidden></div>
+<div id="busy" hidden><div id="busyTxt">Opening…</div></div>
+
+<style>
+dialog{border:0;border-radius:18px;padding:0;width:min(560px,94vw);max-height:92dvh;background:var(--chrome);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dHead{display:flex;align-items:center;justify-content:space-between;padding:10px 10px 0 20px}.dHead h2{margin:0;font-size:20px}
+.dBody{padding:6px 20px 20px;display:grid;gap:16px}
+.dBody label{font-weight:600;font-size:14px;display:block;margin-bottom:6px}
+.help{font-size:13.5px;color:var(--mute);margin-top:6px}.help a{color:var(--acc)}
+.provs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.prov{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--chrome);text-align:start;min-height:56px}
+.prov b{display:block;font-size:15px}.prov small{color:var(--mute);font-size:12.5px}
+.prov[aria-pressed=true]{border-color:var(--acc);background:var(--acc2);box-shadow:inset 0 0 0 1px var(--acc)}
+.row2{display:flex;gap:8px}.row2>input{flex:1}
+#testMsg{font-size:14px;min-height:1.5em}
+details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;font-weight:650;min-height:32px}
+</style>
+<dialog id="saveDlg">
+  <div class="dHead"><h2>Save to your library</h2><button class="ib" id="saveClose" aria-label="Cancel"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="dBody">
+    <div><label>PDF</label><div id="saveNames" style="font-size:15px;overflow-wrap:anywhere"></div></div>
+    <div><label for="saveFolder">Folder (category)</label><select id="saveFolder"></select>
+      <input id="saveNew" type="text" placeholder="Name of the new folder, e.g. Finance" maxlength="60" style="margin-top:8px" hidden>
+      <div class="help" id="saveWhere"></div></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" id="saveOpen" type="button">Save &amp; open</button><button class="btn" id="saveOnly" type="button">Save only</button></div>
+  </div>
+</dialog>
+<dialog id="setDlg">
+  <div class="dHead"><h2>AI settings</h2><button class="ib" id="setClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="dBody">
+    <div><label>1. Choose your AI</label><div class="provs" id="provs"></div></div>
+    <div id="baseWrap" hidden><label for="baseIn">Service address (base URL)</label><input id="baseIn" type="text" placeholder="https://openrouter.ai/api/v1"><div class="help">Any service that works like OpenAI's. OpenRouter gives one key for Claude, GPT, Gemini, Grok and many free models.</div></div>
+    <div><label for="keyIn">2. Paste your API key</label>
+      <div class="row2"><input id="keyIn" type="password" autocomplete="off" spellcheck="false" placeholder="Paste key here"><button class="btn" id="keyShow" type="button">Show</button></div>
+      <div class="help" id="keyHelp"></div></div>
+    <div><label for="modelIn">3. Model</label>
+      <div class="row2"><input id="modelIn" type="text" list="modelList" spellcheck="false"><button class="btn" id="loadModels" type="button">Load list</button></div>
+      <datalist id="modelList"></datalist>
+      <div class="help">The default is a low-cost model. Tap <b>Load list</b> to see every model your key can use.</div></div>
+    <div><label for="ctxSel">How much of the PDF the AI reads with each question</label>
+      <select id="ctxSel">
+        <option value="page">Current page ± 1 (cheapest)</option>
+        <option value="near">Current page ± 3 (recommended)</option>
+        <option value="full">Whole document (best answers, uses more credit)</option>
+      </select></div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn pri" id="testBtn" type="button">Save &amp; test</button><span id="testMsg"></span></div>
+    <details>
+      <summary>Use the same setup on your other device</summary>
+      <p class="help">Your keys are stored only on this device. To copy them to your phone or computer: tap <b>Copy setup code</b>, send it to yourself privately, then paste it on the other device here. Treat the code like a password.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="btn" id="copyCode" type="button">Copy setup code</button></div>
+      <textarea id="codeIn" rows="3" placeholder="Paste a setup code from your other device"></textarea>
+      <button class="btn" id="useCode" type="button" style="margin-top:8px">Use this code</button>
+    </details>
+  </div>
+</dialog>
+
+<script type="module">import * as m from "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/pdf.min.mjs";window.pdfjsLib=m;</script>
+<script type="module">
+{
+const $=s=>document.querySelector(s);
+const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=(t,ms=2600)=>{const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,ms)};
+const busy=t=>{$('#busy').hidden=!t;if(t)$('#busyTxt').textContent=t};
+const isTouch=matchMedia('(pointer:coarse)').matches;
+const narrow=()=>innerWidth<=860;
+
+/* ---------- AI providers ---------- */
+const PROV={
+  anthropic:{name:'Claude',sub:'by Anthropic',model:'claude-haiku-5-5',key:'https://console.anthropic.com/settings/keys',ph:'sk-ant-…'},
+  openai:{name:'ChatGPT',sub:'by OpenAI',model:'gpt-6-luna',key:'https://platform.openai.com/api-keys',ph:'sk-…',base:'https://api.openai.com/v1'},
+  gemini:{name:'Gemini',sub:'by Google · has a free tier',model:'gemini-3.6-flash',key:'https://aistudio.google.com/apikey',ph:'AIza…'},
+  xai:{name:'Grok',sub:'by xAI',model:'grok-4.3',key:'https://console.x.ai',ph:'xai-…',base:'https://api.x.ai/v1'},
+  custom:{name:'Other',sub:'OpenRouter or similar',model:'',key:'https://openrouter.ai/keys',ph:'sk-or-…'}
+};
+let S={provider:'gemini',keys:{},models:{},base:'https://openrouter.ai/api/v1',ctx:'near'};
+try{Object.assign(S,JSON.parse(localStorage.getItem('pdfai.settings')||'{}'))}catch(e){}
+const saveS=()=>{try{localStorage.setItem('pdfai.settings',JSON.stringify(S))}catch(e){}};
+const model=()=>S.models[S.provider]||PROV[S.provider].model;
+const ready=()=>!!S.keys[S.provider]&&!!model();
+
+async function jr(r){
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok){
+    const m=j&&(j.error?.message||j.error?.type||j.message||(typeof j.error==='string'&&j.error))||r.statusText;
+    let hint='';
+    if(r.status===401||r.status===403)hint=' — the key was not accepted. Check it in Settings.';
+    else if(r.status===404)hint=' — model not found. Open Settings and tap “Load list”.';
+    else if(r.status===429)hint=' — too many requests, or no credit left on this account.';
+    else if(r.status===402)hint=' — no credit left on this account.';
+    throw new Error(r.status+': '+m+hint);
+  }
+  return j;
+}
+async function callAI(system,history,opt={}){
+  const p=opt.provider||S.provider,key=(opt.key??S.keys[p])||'',mdl=opt.model||S.models[p]||PROV[p].model;
+  if(!key)throw new Error('No API key yet. Tap the gear icon to set up AI.');
+  const msgs=[];
+  for(const m of history){const c=m.content;if(msgs.length&&msgs.at(-1).role===m.role)msgs.at(-1).content+='\n\n'+c;else msgs.push({role:m.role,content:c})}
+  while(msgs.length&&msgs[0].role!=='user')msgs.shift();
+  try{
+    if(p==='anthropic'){
+      const j=await jr(await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:mdl,max_tokens:1500,system,messages:msgs})}));
+      return (j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n')||'(empty reply)';
+    }
+    if(p==='gemini'){
+      const j=await jr(await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(mdl.replace(/^models\//,''))+':generateContent',{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':key},body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:msgs.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]}))})}));
+      const t=(j.candidates?.[0]?.content?.parts||[]).map(x=>x.text||'').join('');
+      return t||(j.promptFeedback?.blockReason?'The AI declined to answer ('+j.promptFeedback.blockReason+').':'(empty reply)');
+    }
+    const base=(p==='custom'?S.base:PROV[p].base).replace(/\/+$/,'');
+    const j=await jr(await fetch(base+'/chat/completions',{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+key},body:JSON.stringify({model:mdl,messages:[{role:'system',content:system},...msgs]})}));
+    return j.choices?.[0]?.message?.content||'(empty reply)';
+  }catch(e){
+    if(e instanceof TypeError)throw new Error('Could not reach '+PROV[p].name+'. Check your internet. If it keeps failing, this service may block apps running in a browser — try “Other” with OpenRouter.');
+    throw e;
+  }
+}
+async function listModels(p,key){
+  if(p==='anthropic'){const j=await jr(await fetch('https://api.anthropic.com/v1/models?limit=100',{headers:{'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}}));return j.data.map(m=>m.id)}
+  if(p==='gemini'){const j=await jr(await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':key}}));return j.models.filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace(/^models\//,''))}
+  const base=(p==='custom'?S.base:PROV[p].base).replace(/\/+$/,'');
+  const j=await jr(await fetch(base+'/models',{headers:{authorization:'Bearer '+key}}));return (j.data||[]).map(m=>m.id).sort();
+}
+
+/* ---------- storage (IndexedDB) ---------- */
+const DB={
+  db:null,
+  async open(){if(this.db)return this.db;return this.db=await new Promise((res,rej)=>{const r=indexedDB.open('pdfai',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})},
+  async tx(mode,fn){try{const db=await this.open();return await new Promise((res,rej)=>{const t=db.transaction('kv',mode),s=t.objectStore('kv'),r=fn(s);t.oncomplete=()=>res(r?.result);t.onerror=()=>rej(t.error)})}catch(e){console.warn(e);return undefined}},
+  get(k){return this.tx('readonly',s=>s.get(k))},
+  set(k,v){return this.tx('readwrite',s=>s.put(v,k))},
+  del(k){return this.tx('readwrite',s=>s.delete(k))}
+};
+
+/* ---------- viewer state ---------- */
+pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+'build/pdf.worker.min.mjs';
+let pdf=null,doc=null,pages=[],scale=1,texts=[],chat=[],hls=[],cur=1,io=null,rendered=new Set();
+const viewer=$('#viewer'),pagesEl=$('#pages');
+
+async function openBytes(buf,name,item){
+  const src=item?.src||'';
+  busy('Opening '+name+'…');
+  try{
+    const keep=buf.slice(0);
+    const task=pdfjsLib.getDocument({data:new Uint8Array(buf),cMapUrl:PDFJS+'cmaps/',cMapPacked:true,standardFontDataUrl:PDFJS+'standard_fonts/',wasmUrl:PDFJS+'wasm/',iccUrl:PDFJS+'iccs/'});
+    task.onPassword=()=>{task.destroy()};
+    const p=await task.promise;
+    if(pdf)pdf.destroy();
+    pdf=p;
+    const fp=(pdf.fingerprints&&pdf.fingerprints[0])||name+keep.byteLength;
+    doc={fp,name,src,n:pdf.numPages};
+    texts=new Array(pdf.numPages+1);
+    chat=(await DB.get('chat:'+fp))||[];
+    hls=(await DB.get('hl:'+fp))||[];
+    const last=(await DB.get('pos:'+fp))||1;
+    if(item){item.fp=fp;item.n=pdf.numPages;item.opened=Date.now();libSave()}
+    await buildPages();
+    document.body.classList.add('hasDoc');
+    $('#home').hidden=true;pagesEl.hidden=false;
+    $('#title').textContent=name;document.title=name+' · PDF AI Reader';
+    $('#pageCount').textContent='/ '+pdf.numPages;
+    goTo(Math.min(last,pdf.numPages),false);
+    renderChat();renderHls();
+    if(!narrow()&&localStorage.getItem('pdfai.side')==='1')openSide('chat');
+  }catch(e){console.error(e);toast(/password|destroy/i.test(e?.name+e?.message)?'This PDF is password-protected, which is not supported yet.':'Could not open this PDF: '+(e.message||e),5000)}
+  finally{busy(false)}
+}
+
+async function buildPages(){
+  pagesEl.innerHTML='';pages=[];rendered.clear();
+  if(io)io.disconnect();
+  const p1=await pdf.getPage(1),v=p1.getViewport({scale:1});
+  scale=fitScale(v.width);
+  for(let i=1;i<=pdf.numPages;i++){
+    const d=document.createElement('div');d.className='page';d.dataset.n=i;
+    d.innerHTML='<span class="pn">Page '+i+'</span>';
+    pagesEl.appendChild(d);
+    pages[i]={div:d,w:v.width,h:v.height,known:false,task:null};
+  }
+  sizePages();
+  io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting)renderPage(+e.target.dataset.n)},{root:viewer,rootMargin:'900px 0px'});
+  for(let i=1;i<=pdf.numPages;i++)io.observe(pages[i].div);
+  extractAll();
+}
+function fitScale(w){const avail=Math.min(viewer.clientWidth-16,920);return Math.max(.3,avail/w)}
+function sizePages(){for(let i=1;i<pages.length;i++){const p=pages[i];p.div.style.width=Math.floor(p.w*scale)+'px';p.div.style.height=Math.floor(p.h*scale)+'px'}}
+
+async function renderPage(n){
+  const P=pages[n];if(!P||rendered.has(n))return;
+  rendered.add(n);
+  const page=await pdf.getPage(n);
+  const v1=page.getViewport({scale:1});
+  if(!P.known){P.known=true;if(Math.abs(v1.width-P.w)>1||Math.abs(v1.height-P.h)>1){P.w=v1.width;P.h=v1.height;P.div.style.width=Math.floor(P.w*scale)+'px';P.div.style.height=Math.floor(P.h*scale)+'px'}}
+  const vp=page.getViewport({scale});
+  let dpr=Math.min(window.devicePixelRatio||1,2);
+  while(vp.width*vp.height*dpr*dpr>14e6&&dpr>1)dpr-=.25;
+  const c=document.createElement('canvas');c.width=Math.floor(vp.width*dpr);c.height=Math.floor(vp.height*dpr);
+  const hl=document.createElement('div');hl.className='hlL';
+  const tl=document.createElement('div');tl.className='textLayer';tl.style.setProperty('--total-scale-factor',scale);
+  const mySc=scale;
+  try{
+    P.task=page.render({canvasContext:c.getContext('2d'),viewport:vp,transform:dpr!==1?[dpr,0,0,dpr,0,0]:null});
+    await P.task.promise;
+    if(mySc!==scale||!rendered.has(n))return;
+    P.div.innerHTML='';P.div.append(c,hl,tl);
+    const tc=await page.getTextContent();
+    await new pdfjsLib.TextLayer({textContentSource:tc,container:tl,viewport:vp}).render();
+    drawHl(n);
+  }catch(e){if(e?.name!=='RenderingCancelledException')console.warn(e);rendered.delete(n)}
+  trimRendered();
+}
+function trimRendered(){
+  if(rendered.size<=14)return;
+  const far=[...rendered].sort((a,b)=>Math.abs(b-cur)-Math.abs(a-cur));
+  while(rendered.size>12){const n=far.shift();if(Math.abs(n-cur)<4)break;rendered.delete(n);const P=pages[n];P.task?.cancel();P.div.innerHTML='<span class="pn">Page '+n+'</span>'}
+}
+function setScale(s){
+  if(!pdf)return;
+  s=Math.max(.3,Math.min(5,s));if(Math.abs(s-scale)<.01)return;
+  const anchor=cur,off=(viewer.scrollTop-pages[cur].div.offsetTop)/pages[cur].div.offsetHeight;
+  scale=s;
+  for(const n of rendered){pages[n].task?.cancel();pages[n].div.innerHTML='<span class="pn">Page '+n+'</span>'}
+  rendered.clear();sizePages();
+  viewer.scrollTop=pages[anchor].div.offsetTop+off*pages[anchor].div.offsetHeight;
+  io.disconnect();for(let i=1;i<pages.length;i++)io.observe(pages[i].div);
+}
+function goTo(n,smooth=true){if(!pages[n])return;viewer.scrollTo({top:pages[n].div.offsetTop-8,behavior:smooth?'smooth':'auto'});cur=n;$('#pageIn').value=n}
+
+let posT;
+viewer.addEventListener('scroll',()=>{
+  if(!pdf||pagesEl.hidden)return;
+  const y=viewer.scrollTop+viewer.clientHeight/3;
+  let lo=1,hi=pages.length-1;
+  while(lo<hi){const m=(lo+hi+1)>>1;if(pages[m].div.offsetTop<=y)lo=m;else hi=m-1}
+  if(lo!==cur){cur=lo;if(document.activeElement!==$('#pageIn'))$('#pageIn').value=cur;updCtx()}
+  clearTimeout(posT);posT=setTimeout(()=>DB.set('pos:'+doc.fp,cur),600);
+  placeSelbar();
+},{passive:true});
+
+$('#pageIn').addEventListener('change',e=>{const n=parseInt(e.target.value,10);if(n>=1&&n<=pdf.numPages)goTo(n);else e.target.value=cur});
+$('#pageIn').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()});
+$('#zoomIn').onclick=()=>setScale(scale*1.2);
+$('#zoomOut').onclick=()=>setScale(scale/1.2);
+$('#nightBtn').onclick=()=>{document.body.classList.toggle('night');try{localStorage.setItem('pdfai.night',document.body.classList.contains('night')?'1':'')}catch(e){}};
+try{if(localStorage.getItem('pdfai.night'))document.body.classList.add('night')}catch(e){}
+addEventListener('keydown',e=>{if(!pdf||!(e.ctrlKey||e.metaKey))return;if(e.key==='='||e.key==='+'){e.preventDefault();setScale(scale*1.2)}if(e.key==='-'){e.preventDefault();setScale(scale/1.2)}if(e.key==='0'){e.preventDefault();setScale(fitScale(pages[cur].w))}});
+let rzT;addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(pdf&&!pagesEl.hidden)setScale(fitScale(pages[cur].w))},300)});
+
+/* pinch to zoom on phones */
+let pinch=null;
+viewer.addEventListener('touchstart',e=>{if(e.touches.length===2&&pdf){const[a,b]=e.touches;pinch={d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),r:1};pagesEl.style.transformOrigin='50% '+(viewer.scrollTop+(a.clientY+b.clientY)/2-viewer.getBoundingClientRect().top)+'px'}},{passive:true});
+viewer.addEventListener('touchmove',e=>{if(pinch&&e.touches.length===2){e.preventDefault();const[a,b]=e.touches;pinch.r=Math.max(.4,Math.min(4,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/pinch.d));pagesEl.style.transform='scale('+pinch.r+')'}},{passive:false});
+viewer.addEventListener('touchend',e=>{if(pinch&&e.touches.length<2){const r=pinch.r;pinch=null;pagesEl.style.transform='';if(Math.abs(r-1)>.05)setScale(scale*r)}});
+
+/* ---------- text extraction ---------- */
+async function pageText(n){
+  if(texts[n]!=null)return texts[n];
+  const page=await pdf.getPage(n),tc=await page.getTextContent();
+  let s='';for(const it of tc.items){s+=it.str;s+=it.hasEOL?'\n':(it.str&&!/\s$/.test(it.str)?' ':'')}
+  return texts[n]=s.replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n').trim();
+}
+async function extractAll(){const me=pdf;for(let i=1;i<=me.numPages;i++){if(pdf!==me)return;try{await pageText(i)}catch(e){}if(i%20===0)await new Promise(r=>setTimeout(r,0))}}
+
+async function buildContext(){
+  const n=pdf.numPages;let from,to,label;
+  if(S.ctx==='full'){
+    let total=0;for(let i=1;i<=n;i++)total+=(await pageText(i)).length;
+    if(total<=400000){from=1;to=n;label='whole document'}
+  }
+  if(!from){const r=S.ctx==='page'?1:3;from=Math.max(1,cur-r);to=Math.min(n,cur+r);label='pages '+from+'–'+to+' of '+n}
+  let out='';for(let i=from;i<=to;i++)out+='[Page '+i+']\n'+(await pageText(i))+'\n\n';
+  if(!out.replace(/\[Page \d+\]/g,'').trim())out='(No selectable text found on these pages — the PDF may be a scanned image.)';
+  return {label,text:out};
+}
+function updCtx(){
+  if(!pdf)return;
+  const n=pdf.numPages,r=S.ctx==='page'?1:3;
+  const scope=S.ctx==='full'?'whole PDF':'pages '+Math.max(1,cur-r)+'–'+Math.min(n,cur+r);
+  $('#ctxInfo').textContent=ready()?PROV[S.provider].name+' · '+model()+' · reads '+scope:'AI not set up — tap the gear icon';
+}
+
+/* ---------- chat (one continuing chat per document) ---------- */
+function md(src){
+  const blocks=[];let s=esc(src).replace(/```[^\n]*\n([\s\S]*?)```/g,(m,c)=>{blocks.push('<pre><code>'+c+'</code></pre>');return '\u0000'+(blocks.length-1)+'\u0000'});
+  const inline=t=>t.replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/(^|[^*])\*([^*\n]+)\*/g,'$1<i>$2</i>');
+  let html='',list=null;
+  const close=()=>{if(list){html+='</'+list+'>';list=null}};
+  for(const line of s.split('\n')){
+    let m;
+    if(/^\u0000\d+\u0000$/.test(line.trim())){close();html+=blocks[+line.trim().slice(1,-1)];continue}
+    if(m=line.match(/^\s*[-*•]\s+(.*)/)){if(list!=='ul'){close();html+='<ul>';list='ul'}html+='<li>'+inline(m[1])+'</li>';continue}
+    if(m=line.match(/^\s*\d+[.)]\s+(.*)/)){if(list!=='ol'){close();html+='<ol>';list='ol'}html+='<li>'+inline(m[1])+'</li>';continue}
+    close();
+    if(m=line.match(/^#{1,6}\s+(.*)/)){html+='<h4>'+inline(m[1])+'</h4>';continue}
+    if(line.trim())html+='<p>'+inline(line)+'</p>';
+  }
+  close();return html.replace(/\u0000(\d+)\u0000/g,(m,i)=>blocks[+i]);
+}
+function renderChat(pending){
+  const box=$('#msgs');
+  if(!chat.length&&!pending){
+    box.innerHTML='<div class="empty"><b>Your chat for this PDF</b><br>Select text in the PDF and tap <b>Explain</b>, or ask a question below. This conversation is saved with the document and continues next time you open it.<div class="chips">'+
+      ['Summarise this page','Explain the main ideas simply','Give me 5 quiz questions on this part','List the key terms with meanings'].map(t=>'<button class="chip" type="button">'+esc(t)+'</button>').join('')+'</div></div>';
+    box.querySelectorAll('.chip').forEach(b=>b.onclick=()=>send(b.textContent));
+  }else{
+    box.innerHTML=chat.map((m,i)=>m.role==='user'
+      ?'<div class="m u">'+esc(m.show||m.content)+'</div>'
+      :'<div class="m a'+(m.err?' err':'')+'">'+(m.err?esc(m.content):md(m.content))+(m.err?'':'<div class="tools"><button data-copy="'+i+'" type="button">Copy</button></div>')+'</div>').join('')
+      +(pending?'<div class="m a typing"><span></span><span></span><span></span></div>':'');
+    box.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>copy(chat[+b.dataset.copy].content));
+  }
+  box.scrollTop=box.scrollHeight;updCtx();
+}
+let sending=false;
+async function send(text,show){
+  text=(text||'').trim();if(!text||sending||!pdf)return;
+  openSide('chat');
+  if(!ready()){toast('First set up your AI (gear icon).');openSettings();return}
+  sending=true;$('#sendBtn').disabled=true;
+  chat=chat.filter(m=>!m.err);
+  chat.push(show?{role:'user',content:text,show}:{role:'user',content:text});
+  renderChat(true);
+  try{
+    const ctx=await buildContext();
+    const system='You are a friendly reading tutor built into a PDF reader. The reader is reading "'+doc.name+'" ('+doc.n+' pages) and is currently on page '+cur+'. '+
+      'Explain in plain, simple language, define any jargon, and use short paragraphs or bullet points. Be concise unless asked for detail. '+
+      'Base answers on the document text below and mention page numbers when you use it. If the answer is not in the text, say so and then answer from general knowledge, clearly marked.\n\n'+
+      'DOCUMENT TEXT ('+ctx.label+'):\n'+ctx.text;
+    const reply=await callAI(system,chat.slice(-16).map(m=>({role:m.role,content:m.content})));
+    chat.push({role:'assistant',content:reply});
+  }catch(e){chat.push({role:'assistant',content:e.message||String(e),err:true})}
+  sending=false;$('#sendBtn').disabled=false;
+  DB.set('chat:'+doc.fp,chat.filter(m=>!m.err));
+  renderChat();
+}
+$('#qForm').addEventListener('submit',e=>{e.preventDefault();const q=$('#q');const t=q.value;q.value='';q.style.height='';send(t)});
+$('#q').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!isTouch){e.preventDefault();$('#qForm').requestSubmit()}});
+$('#q').addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(160,e.target.scrollHeight)+'px'});
+let clearArm=0;
+$('#clearChat').onclick=e=>{
+  if(Date.now()-clearArm>3000){clearArm=Date.now();e.target.textContent='Tap again to delete this chat';setTimeout(()=>e.target.textContent='Clear chat',3000);return}
+  chat=[];DB.set('chat:'+doc.fp,chat);renderChat();e.target.textContent='Clear chat';clearArm=0;
+};
+
+/* ---------- side panel ---------- */
+function openSide(tab){
+  $('#side').hidden=false;
+  const chatOn=tab!=='hl';
+  $('#tabChat').setAttribute('aria-selected',chatOn);$('#tabHl').setAttribute('aria-selected',!chatOn);
+  $('#chatPane').style.display=chatOn?'flex':'none';$('#hlList').hidden=chatOn;
+  if(!narrow())try{localStorage.setItem('pdfai.side','1')}catch(e){}
+  if(chatOn)$('#msgs').scrollTop=1e9;
+  hideSelbar();
+}
+function closeSide(){$('#side').hidden=true;try{localStorage.setItem('pdfai.side','')}catch(e){}}
+$('#aiBtn').onclick=()=>$('#side').hidden?openSide('chat'):closeSide();
+$('#sideClose').onclick=closeSide;
+$('#tabChat').onclick=()=>openSide('chat');$('#tabHl').onclick=()=>openSide('hl');
+
+/* ---------- selection toolbar ---------- */
+let selInfo=null,selT;
+function readSel(){
+  const s=getSelection();if(!s||!s.rangeCount||s.isCollapsed)return null;
+  const r=s.getRangeAt(0);if(!pagesEl.contains(r.commonAncestorContainer))return null;
+  const text=s.toString().replace(/\s+/g,' ').trim();if(!text)return null;
+  const el=r.startContainer.nodeType===1?r.startContainer:r.startContainer.parentElement;
+  const pg=el?.closest('.page');if(!pg)return null;
+  return {text,page:+pg.dataset.n,range:r};
+}
+function placeSelbar(){
+  const bar=$('#selbar');if(bar.hidden||!selInfo)return;
+  const b=selInfo.range.getBoundingClientRect(),vr=viewer.getBoundingClientRect();
+  if(b.bottom<vr.top||b.top>vr.bottom){bar.style.visibility='hidden';return}
+  bar.style.visibility='';
+  const w=bar.offsetWidth,h=bar.offsetHeight;
+  let top=isTouch?b.bottom+14:b.top-h-10;
+  if(!isTouch&&top<vr.top+4)top=b.bottom+10;
+  if(top+h>innerHeight-8)top=Math.max(vr.top+4,b.top-h-10);
+  let left=Math.max(8,Math.min(innerWidth-w-8,b.left+b.width/2-w/2));
+  bar.style.top=top+'px';bar.style.left=left+'px';
+}
+function showSelbar(){selInfo=readSel();if(!selInfo){hideSelbar();return}$('#selbar').hidden=false;placeSelbar()}
+function hideSelbar(){$('#selbar').hidden=true}
+document.addEventListener('selectionchange',()=>{clearTimeout(selT);selT=setTimeout(showSelbar,isTouch?350:120)});
+$('#selbar').addEventListener('pointerdown',e=>e.preventDefault());
+$('#selbar').addEventListener('click',async e=>{
+  const a=e.target.closest('button')?.dataset.a;if(!a||!selInfo)return;
+  const {text,page,range}=selInfo;
+  if(a==='copy'){await copy(text)}
+  if(a==='hl'){addHl(range,text,page)}
+  if(a==='explain'){
+    const ptxt=await pageText(page);const flat=ptxt.replace(/\s+/g,' ');const at=flat.indexOf(text.slice(0,60));
+    const around=at>=0?flat.slice(Math.max(0,at-350),at+text.length+350):'';
+    const prompt='Please explain this text I selected on page '+page+':\n"'+text+'"\n\n'+(around?'It appears in this passage:\n"…'+around+'…"\n\n':'')+
+      (text.split(' ').length<=3?'Give: 1) the meaning in simple words, 2) what it means in this context, 3) a short example or useful background.':'Explain what it means in simple words, then how it fits the surrounding argument. Define any difficult words.');
+    getSelection().removeAllRanges();hideSelbar();
+    send(prompt,'Explain: “'+(text.length>220?text.slice(0,220)+'…':text)+'” (p. '+page+')');
+    return;
+  }
+  if(a==='ask'){openSide('chat');const q=$('#q');q.value='About “'+text+'” (page '+page+'): ';q.focus();q.setSelectionRange(q.value.length,q.value.length);q.dispatchEvent(new Event('input'))}
+  getSelection().removeAllRanges();hideSelbar();
+});
+async function copy(t){try{await navigator.clipboard.writeText(t);toast('Copied')}catch(e){toast('Copy was blocked by the browser')}}
+
+/* ---------- highlights ---------- */
+function addHl(range,text,page){
+  const pr=pages[page].div.getBoundingClientRect();
+  const rects=[...range.getClientRects()].filter(r=>r.width>1&&r.height>2).map(r=>[(r.left-pr.left)/pr.width,(r.top-pr.top)/pr.height,r.width/pr.width,r.height/pr.height].map(x=>+x.toFixed(4)))
+    .filter(r=>r[0]>-0.01&&r[1]>-0.01&&r[0]<1&&r[1]<1);
+  if(!rects.length)return;
+  hls.push({id:Date.now().toString(36),page,text,rects,at:Date.now()});
+  DB.set('hl:'+doc.fp,hls);drawHl(page);renderHls();toast('Highlighted — see the Highlights tab');
+}
+function drawHl(n){
+  const L=pages[n]?.div.querySelector('.hlL');if(!L)return;
+  L.innerHTML=hls.filter(h=>h.page===n).flatMap(h=>h.rects.map(r=>'<i style="left:'+r[0]*100+'%;top:'+r[1]*100+'%;width:'+r[2]*100+'%;height:'+r[3]*100+'%"></i>')).join('');
+}
+function renderHls(){
+  $('#hlCount').textContent=hls.length?'('+hls.length+')':'';
+  const L=$('#hlList');
+  if(!hls.length){L.innerHTML='<li style="border:0;background:none;color:var(--mute)">No highlights yet. Select text in the PDF and tap <b>Highlight</b>.</li>';return}
+  L.innerHTML=[...hls].sort((a,b)=>a.page-b.page).map(h=>'<li><q>'+esc(h.text)+'</q><div class="row">Page '+h.page+'<span style="flex:1"></span><button data-go="'+h.id+'">Go to</button><button data-ex="'+h.id+'">Explain</button><button data-rm="'+h.id+'">Remove</button></div></li>').join('');
+}
+$('#hlList').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const id=b.dataset.go||b.dataset.ex||b.dataset.rm,h=hls.find(x=>x.id===id);if(!h)return;
+  if(b.dataset.go){goTo(h.page);if(narrow())closeSide()}
+  if(b.dataset.ex)send('Please explain this passage I highlighted on page '+h.page+':\n"'+h.text+'"\nUse simple words and define difficult terms.','Explain highlight: “'+(h.text.length>200?h.text.slice(0,200)+'…':h.text)+'” (p. '+h.page+')');
+  if(b.dataset.rm){hls=hls.filter(x=>x.id!==id);DB.set('hl:'+doc.fp,hls);drawHl(h.page);renderHls()}
+});
+
+/* ---------- opening files & links ---------- */
+/* ---------- library: saved PDFs, folders, optional real folder on the computer ---------- */
+const LIB={data:{folders:[],items:[]},dir:null,dirOk:false,view:'*',q:''};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const cleanName=s=>String(s).replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-').replace(/^\.+/,'').trim().slice(0,120);
+const canFolder=!!window.showDirectoryPicker;
+const libSave=()=>DB.set('library',LIB.data);
+async function libLoad(){
+  let d=await DB.get('library');
+  if(!d){
+    d={folders:[],items:[]};
+    for(const r of (await DB.get('recent'))||[]){const data=await DB.get('pdf:'+r.fp);if(!data)continue;const id=uid();await DB.set('pdf:'+id,data);await DB.del('pdf:'+r.fp);d.items.push({id,name:r.name,folder:'',size:r.size,at:r.at,opened:r.at,n:r.n,fp:r.fp,src:r.src||'',store:'db'})}
+    await DB.set('library',d);DB.del('recent');
+  }
+  LIB.data=d;
+  LIB.dir=(await DB.get('dirHandle'))||null;
+  if(LIB.dir){try{LIB.dirOk=(await LIB.dir.queryPermission({mode:'readwrite'}))==='granted'}catch(e){LIB.dirOk=false}}
+  if(LIB.dirOk)await scanDir().catch(e=>{console.warn(e);LIB.dirOk=false});
+}
+async function folderDir(folder,create=true){return folder?LIB.dir.getDirectoryHandle(cleanName(folder),{create}):LIB.dir}
+async function freeName(dir,name){const base=name.replace(/\.pdf$/i,'');let n=name,i=2;for(;;){try{await dir.getFileHandle(n);n=base+' ('+(i++)+').pdf'}catch(e){return n}}}
+async function writeFile(dir,name,buf){const fh=await dir.getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(buf);await w.close()}
+async function scanDir(){
+  const found=[],folders=LIB.data.folders;
+  for await(const [n,hd] of LIB.dir.entries()){
+    if(hd.kind==='file'&&/\.pdf$/i.test(n))found.push({folder:'',name:n,hd});
+    else if(hd.kind==='directory'&&!n.startsWith('.')){if(!folders.includes(n))folders.push(n);for await(const [n2,h2] of hd.entries())if(h2.kind==='file'&&/\.pdf$/i.test(n2))found.push({folder:n,name:n2,hd:h2})}
+  }
+  const key=(f,n)=>f+'/'+n,have=new Set(found.map(f=>key(f.folder,f.name)));
+  LIB.data.items=LIB.data.items.filter(i=>i.store!=='disk'||have.has(key(i.folder,i.name)));
+  const known=new Set(LIB.data.items.filter(i=>i.store==='disk').map(i=>key(i.folder,i.name)));
+  for(const f of found)if(!known.has(key(f.folder,f.name))){const file=await f.hd.getFile();LIB.data.items.push({id:uid(),name:f.name,folder:f.folder,size:file.size,at:file.lastModified,opened:0,store:'disk'})}
+  await libSave();
+}
+async function libAdd(buf,name,folder,src){
+  name=cleanName(name)||'document.pdf';if(!/\.pdf$/i.test(name))name+='.pdf';
+  const dup=LIB.data.items.find(i=>i.name.replace(/ \(\d+\)\.pdf$/i,'.pdf')===name&&i.size===buf.byteLength);
+  if(dup)return {item:dup,dup:true};
+  const it={id:uid(),name,folder,size:buf.byteLength,at:Date.now(),opened:0,src:src||'',store:'db'};
+  if(LIB.dirOk){const d=await folderDir(folder);it.name=await freeName(d,name);await writeFile(d,it.name,buf);it.store='disk'}
+  else if(!(await DB.set('pdf:'+it.id,buf.slice(0))))throw new Error('There is not enough free space on this device to save '+name+'.');
+  if(folder&&!LIB.data.folders.includes(folder))LIB.data.folders.push(folder);
+  LIB.data.items.push(it);await libSave();
+  try{navigator.storage?.persist?.()}catch(e){}
+  return {item:it};
+}
+async function libBytes(it){
+  if(it.store==='disk'){
+    if(!LIB.dirOk)throw new Error('Your library folder is disconnected. Tap “Reconnect folder” on the home screen first.');
+    const d=await folderDir(it.folder,false);return (await (await d.getFileHandle(it.name)).getFile()).arrayBuffer();
+  }
+  const b=await DB.get('pdf:'+it.id);if(!b)throw new Error('This PDF is no longer saved in the app. Please add it again.');return b;
+}
+async function libMove(it,folder){
+  if(it.folder===folder)return;
+  if(it.store==='disk'){const buf=await libBytes(it);const from=await folderDir(it.folder,false),to=await folderDir(folder);const nn=await freeName(to,it.name);await writeFile(to,nn,buf);await from.removeEntry(it.name);it.name=nn}
+  it.folder=folder;if(folder&&!LIB.data.folders.includes(folder))LIB.data.folders.push(folder);
+  await libSave();
+}
+async function libDelete(it){
+  if(it.store==='disk'){try{await (await folderDir(it.folder,false)).removeEntry(it.name)}catch(e){}}else await DB.del('pdf:'+it.id);
+  LIB.data.items=LIB.data.items.filter(i=>i!==it);await libSave();
+}
+async function libNewFolder(name){
+  name=cleanName(name);if(!name)return '';
+  const ex=LIB.data.folders.find(f=>f.toLowerCase()===name.toLowerCase());if(ex)return ex;
+  LIB.data.folders.push(name);if(LIB.dirOk)await folderDir(name);await libSave();return name;
+}
+async function libRenameFolder(old,nw){
+  nw=cleanName(nw);if(!nw||nw===old)return;
+  if(LIB.data.folders.some(f=>f.toLowerCase()===nw.toLowerCase()&&f!==old)){toast('A folder with that name already exists');return}
+  busy('Renaming folder…');
+  try{
+    if(LIB.dirOk)await folderDir(nw);
+    for(const it of LIB.data.items.filter(i=>i.folder===old))await libMove(it,nw);
+    LIB.data.folders=LIB.data.folders.filter(f=>f!==old);if(!LIB.data.folders.includes(nw))LIB.data.folders.push(nw);
+    if(LIB.dirOk)try{await LIB.dir.removeEntry(old)}catch(e){}
+    await libSave();LIB.view=nw;
+  }catch(e){toast('Could not rename: '+e.message,5000)}
+  busy(false);
+}
+async function libDeleteFolder(name){
+  busy('Moving its PDFs to “No folder”…');
+  try{for(const it of LIB.data.items.filter(i=>i.folder===name))await libMove(it,'');
+    LIB.data.folders=LIB.data.folders.filter(f=>f!==name);if(LIB.dirOk)try{await LIB.dir.removeEntry(name)}catch(e){}
+    await libSave();LIB.view='*';
+  }catch(e){toast('Could not delete folder: '+e.message,5000)}
+  busy(false);
+}
+async function connectFolder(){
+  let hd;try{hd=await window.showDirectoryPicker({id:'pdfai-library',mode:'readwrite',startIn:'documents'})}catch(e){return}
+  LIB.dir=hd;LIB.dirOk=true;await DB.set('dirHandle',hd);
+  busy('Copying your PDFs into the folder…');
+  try{
+    for(const f of LIB.data.folders)await folderDir(f);
+    for(const it of LIB.data.items.filter(i=>i.store==='db')){const buf=await DB.get('pdf:'+it.id);if(!buf)continue;const d=await folderDir(it.folder);it.name=await freeName(d,it.name);await writeFile(d,it.name,buf);it.store='disk';await DB.del('pdf:'+it.id)}
+    await libSave();await scanDir();toast('Your library is now saved in the folder “'+hd.name+'”',4000);
+  }catch(e){toast('Problem with that folder: '+e.message,6000)}
+  busy(false);renderLib();
+}
+async function reconnectFolder(){
+  try{if((await LIB.dir.requestPermission({mode:'readwrite'}))==='granted'){LIB.dirOk=true;busy('Reading your library folder…');await scanDir();busy(false)}}catch(e){busy(false);toast('Could not open the folder: '+e.message,5000)}
+  renderLib();
+}
+let discArm=0;
+async function disconnectFolder(btn){
+  if(Date.now()-discArm>4000){discArm=Date.now();btn.textContent='Tap again: the app will stop using this folder (your files stay in it)';return}
+  LIB.dir=null;LIB.dirOk=false;await DB.del('dirHandle');
+  LIB.data.items=LIB.data.items.filter(i=>i.store!=='disk');await libSave();renderLib();
+}
+
+/* library screen */
+const fmtSize=b=>b>1e6?(b/1e6).toFixed(1)+' MB':Math.max(1,Math.round(b/1e3))+' KB';
+async function renderLib(){
+  const D=LIB.data,cnt=f=>D.items.filter(i=>f==='*'||i.folder===f).length;
+  if(LIB.view!=='*'&&LIB.view!==''&&!D.folders.includes(LIB.view))LIB.view='*';
+  const fs=[...D.folders].sort((a,b)=>a.localeCompare(b));
+  $('#folders').innerHTML=
+    [['*','All PDFs'],['','No folder'],...fs.map(f=>[f,f])].map(([k,l])=>'<button class="fold" type="button" data-f="'+esc(k)+'" aria-current="'+(LIB.view===k)+'">'+esc(l)+' <span>'+cnt(k)+'</span></button>').join('')+
+    '<button class="fold add" type="button" id="addFolder">+ New folder</button><form id="folderForm" hidden><input id="folderIn" type="text" maxlength="60" placeholder="Folder name"><button class="btn sm pri">Add</button></form>';
+  $('#listTitle').textContent=LIB.view==='*'?'All PDFs':LIB.view===''?'No folder':LIB.view;
+  $('#folderTools').hidden=LIB.view==='*'||LIB.view==='';
+  const q=LIB.q.toLowerCase();
+  const list=D.items.filter(i=>(LIB.view==='*'||i.folder===LIB.view)&&(!q||i.name.toLowerCase().includes(q))).sort((a,b)=>(b.opened||b.at)-(a.opened||a.at));
+  const opts=it=>'<option value="">No folder</option>'+fs.map(f=>'<option value="'+esc(f)+'"'+(f===it.folder?' selected':'')+'>'+esc(f)+'</option>').join('');
+  $('#libList').innerHTML=list.length?list.map(it=>'<li><button class="open" type="button" data-open="'+it.id+'">'+esc(it.name.replace(/\.pdf$/i,''))+'<small>'+
+      (LIB.view==='*'&&it.folder?esc(it.folder)+' · ':'')+(it.n?it.n+' pages · ':'')+fmtSize(it.size)+' · '+(it.opened?'opened '+new Date(it.opened).toLocaleDateString():'added '+new Date(it.at).toLocaleDateString())+'</small></button>'+
+      '<select data-move="'+it.id+'" aria-label="Move to folder">'+opts(it)+'</select><button class="del" type="button" data-del="'+it.id+'">Delete</button></li>').join('')
+    :'<li class="emptyLib" style="display:block">'+(D.items.length?(q?'No PDF matches “'+esc(LIB.q)+'”.':'This folder is empty. Add a PDF and choose this folder.'):'Your library is empty. Add your first PDF above — it will be remembered here.')+'</li>';
+  // where files are kept
+  const sl=$('#storeLine');sl.className='';
+  if(LIB.dir&&!LIB.dirOk){sl.className='warn';sl.innerHTML='<span>Your library folder “'+esc(LIB.dir.name)+'” needs your permission again (the browser asks after a restart).</span><button class="btn sm pri" id="reconBtn" type="button">Reconnect folder</button>'}
+  else if(LIB.dirOk){sl.innerHTML='<span>PDFs are saved as real files in your folder <b>'+esc(LIB.dir.name)+'</b> on this computer, one sub-folder per category. PDFs you put in that folder yourself also appear here.</span><button class="btn sm" id="discBtn" type="button">Stop using folder</button>'}
+  else{
+    let used='';try{const e=await navigator.storage.estimate();used=' ('+fmtSize(e.usage||0)+' used)'}catch(e){}
+    sl.innerHTML='<span>PDFs are saved inside the app on this device'+used+'. '+(canFolder?'You can also keep them as real files in a folder on this computer, e.g. Documents.':'Your original files stay where they were.')+'</span>'+(canFolder?'<button class="btn sm pri" id="connBtn" type="button">Choose a folder</button>':'');
+  }
+}
+$('#lib').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.f!=null){LIB.view=b.dataset.f;renderLib();return}
+  if(b.id==='addFolder'){b.hidden=true;$('#folderForm').hidden=false;$('#folderIn').focus();return}
+  if(b.id==='connBtn')return connectFolder();
+  if(b.id==='reconBtn')return reconnectFolder();
+  if(b.id==='discBtn')return disconnectFolder(b);
+  if(b.id==='renFolder'){const cur=LIB.view;$('#folderTools').innerHTML='<form id="renForm" style="display:flex;gap:6px"><input id="renIn" type="text" maxlength="60" value="'+esc(cur)+'" style="min-height:36px"><button class="btn sm pri">Save</button></form>';$('#renIn').select();
+    $('#renForm').onsubmit=async ev=>{ev.preventDefault();await libRenameFolder(cur,$('#renIn').value);resetTools();renderLib()};return}
+  if(b.id==='delFolder'){if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Tap again — PDFs move to “No folder”';setTimeout(()=>{b.classList.remove('arm');b.textContent='Delete folder'},4000);return}
+    await libDeleteFolder(LIB.view);resetTools();renderLib();return}
+  const it=LIB.data.items.find(i=>i.id===(b.dataset.open||b.dataset.del));if(!it)return;
+  if(b.dataset.open){try{busy('Opening…');const buf=await libBytes(it);busy(false);openBytes(buf,it.name,it)}catch(err){busy(false);toast(err.message,5000)}return}
+  if(b.dataset.del){if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent=it.store==='disk'?'Tap again (deletes the file in your library folder)':'Tap again to delete';setTimeout(()=>{if(b.isConnected){b.classList.remove('arm');b.textContent='Delete'}},4000);return}
+    await libDelete(it);renderLib()}
+});
+function resetTools(){$('#folderTools').innerHTML='<button class="btn sm" id="renFolder" type="button">Rename</button> <button class="btn sm del" id="delFolder" type="button">Delete folder</button>'}
+$('#lib').addEventListener('submit',async e=>{if(e.target.id!=='folderForm')return;e.preventDefault();const n=await libNewFolder($('#folderIn').value);if(n)LIB.view=n;renderLib()});
+$('#lib').addEventListener('change',async e=>{const s=e.target.closest('select[data-move]');if(!s)return;const it=LIB.data.items.find(i=>i.id===s.dataset.move);if(!it)return;
+  try{busy('Moving…');await libMove(it,s.value);toast('Moved to '+(s.value||'“No folder”'))}catch(err){toast('Could not move: '+err.message,5000)}busy(false);renderLib()});
+$('#libSearch').addEventListener('input',e=>{LIB.q=e.target.value.trim();renderLib()});
+
+/* save-to-library dialog (shown every time PDFs are added) */
+let pending=[];
+function askSave(list){
+  list=list.filter(f=>f.buf&&f.buf.byteLength);if(!list.length)return;
+  pending=list;
+  $('#saveNames').innerHTML=list.map(f=>'• '+esc(f.name)).join('<br>');
+  const fs=[...LIB.data.folders].sort((a,b)=>a.localeCompare(b));
+  const def=LIB.view!=='*'?LIB.view:'';
+  $('#saveFolder').innerHTML='<option value="">No folder</option>'+fs.map(f=>'<option value="'+esc(f)+'"'+(f===def?' selected':'')+'>'+esc(f)+'</option>').join('')+'<option value="\u0001new">+ Create a new folder…</option>';
+  $('#saveNew').hidden=true;$('#saveNew').value='';
+  $('#saveWhere').textContent=LIB.dirOk?'It will be saved as a file in your folder “'+LIB.dir.name+'”.':'It will be saved inside the app on this device, so you can reopen it any time.';
+  $('#saveOpen').textContent=list.length>1?'Save all & open first':'Save & open';
+  $('#saveOnly').textContent=list.length>1?'Save all':'Save only';
+  if(!$('#saveDlg').open)$('#saveDlg').showModal();
+}
+$('#saveFolder').onchange=e=>{const n=e.target.value==='\u0001new';$('#saveNew').hidden=!n;if(n)$('#saveNew').focus()};
+$('#saveClose').onclick=()=>{pending=[];$('#saveDlg').close()};
+async function doSave(open){
+  let folder=$('#saveFolder').value;
+  if(folder==='\u0001new'){folder=await libNewFolder($('#saveNew').value);if(!folder){$('#saveNew').focus();toast('Type a name for the new folder');return}}
+  const list=pending;pending=[];$('#saveDlg').close();
+  busy('Saving…');let first=null,dups=0,fails=[];
+  for(const f of list){try{const r=await libAdd(f.buf,f.name,folder,f.src);if(r.dup)dups++;first=first||r}catch(e){fails.push(e.message)}}
+  busy(false);
+  if(fails.length)toast(fails[0],6000);else if(dups)toast(dups===list.length?'Already in your library'+(open?' — opening it':''):dups+' PDF(s) were already in your library',4000);
+  else toast(list.length>1?list.length+' PDFs saved':'Saved to '+(folder||'your library'));
+  if(folder)LIB.view=folder;
+  if(open&&first){try{busy('Opening…');const buf=await libBytes(first.item);busy(false);openBytes(buf,first.item.name,first.item)}catch(e){busy(false);toast(e.message,5000)}}
+  else showHome();
+}
+$('#saveOpen').onclick=()=>doSave(true);$('#saveOnly').onclick=()=>doSave(false);
+$('#saveNew').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();doSave(true)}});
+
+/* adding files */
+const pickPdfs=files=>[...files].filter(f=>/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name));
+async function addFiles(files){const ok=pickPdfs(files);if(!ok.length){if(files.length)toast('Please choose PDF files');return}
+  const list=[];for(const f of ok)list.push({buf:await f.arrayBuffer(),name:f.name,src:''});askSave(list)}
+$('#fileIn').addEventListener('change',async e=>{const fl=[...e.target.files];e.target.value='';addFiles(fl)});
+$('#drop').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#fileIn').click()}});
+['dragover','dragenter'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();$('#drop').classList.add('over')}));
+['dragleave','drop'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();$('#drop').classList.remove('over')}));
+document.addEventListener('drop',e=>{if(e.dataTransfer?.files?.length)addFiles(e.dataTransfer.files)});
+
+async function openLink(url){
+  const msg=$('#linkMsg');msg.textContent='';
+  url=url.trim();
+  const gd=url.match(/drive\.google\.com\/file\/d\/([^/]+)/);if(gd)url='https://drive.google.com/uc?export=download&id='+gd[1];
+  if(/arxiv\.org\/abs\//.test(url))url=url.replace('/abs/','/pdf/');
+  busy('Downloading…');
+  try{
+    const r=await fetch(url);if(!r.ok)throw new Error('The website answered with error '+r.status);
+    const buf=await r.arrayBuffer();
+    const head=new Uint8Array(buf.slice(0,1024));if(!String.fromCharCode(...head).includes('%PDF'))throw new Error('That link did not return a PDF file (it may be a web page).');
+    let name=decodeURIComponent(new URL(url).pathname.split('/').pop()||'document.pdf');if(!/\.pdf$/i.test(name))name+='.pdf';
+    busy(false);askSave([{buf,name,src:url}]);
+  }catch(e){
+    busy(false);
+    msg.innerHTML=(e instanceof TypeError?'This website does not let other apps download its files directly.':esc(e.message))+
+      ' Workaround: <a href="'+esc(url)+'" target="_blank" rel="noopener">open the link</a>, save the PDF to your device, then use <b>Open a PDF from this device</b>.';
+  }
+}
+$('#linkForm').addEventListener('submit',e=>{e.preventDefault();openLink($('#linkIn').value)});
+
+async function showHome(){
+  document.body.classList.remove('hasDoc');$('#home').hidden=false;pagesEl.hidden=true;$('#side').hidden=true;hideSelbar();
+  $('#title').textContent='PDF AI Reader';document.title='PDF AI Reader';
+  if(pdf){pdf.destroy();pdf=null;pages=[];pagesEl.innerHTML=''}
+  $('#home').classList.toggle('back',LIB.data.items.length>0);
+  renderLib();updStatus();updInstall();
+}
+
+/* install as an app (Windows / Android) */
+let installEvt=null;
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;updInstall()});
+addEventListener('appinstalled',()=>{installEvt=null;updInstall();toast('Installed! Open it from your Start menu or home screen.',5000)});
+function updInstall(){
+  $('#installBtn').hidden=!installEvt||standalone();
+  const card=$('#installCard');
+  if(standalone()){card.hidden=true;return}
+  card.hidden=false;
+  $('#installTxt').innerHTML=installEvt?'Tap <b>Install app</b> (top right). It gets its own icon and window, opens without the browser, and you can open PDFs with it from File Explorer.'
+    :/Android/i.test(navigator.userAgent)?'In Chrome, tap <b>⋮</b> (top right) → <b>Add to Home screen</b> → <b>Install</b>. The app then appears with your other apps.'
+    :'In Chrome or Edge, click the install icon at the right end of the address bar (a small screen with a down-arrow), then <b>Install</b>. If you don’t see it, the app may already be installed.';
+}
+$('#installBtn').onclick=async()=>{if(!installEvt)return;installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;updInstall()};
+$('#homeBtn').onclick=showHome;
+function updStatus(){const ok=ready();$('#aiStatus').classList.toggle('ok',ok);$('#aiStatusTxt').textContent=ok?'AI ready: '+PROV[S.provider].name+' ('+model()+')':'AI is not set up yet.';$('#aiSetup').textContent=ok?'Change':'Set up'}
+
+/* ---------- settings ---------- */
+let dp=S.provider;
+function paintSettings(){
+  $('#provs').innerHTML=Object.entries(PROV).map(([k,v])=>'<button type="button" class="prov" data-p="'+k+'" aria-pressed="'+(k===dp)+'"><b>'+v.name+'</b><small>'+v.sub+'</small></button>').join('');
+  const P=PROV[dp];
+  $('#keyIn').value=S.keys[dp]||'';$('#keyIn').placeholder=P.ph;
+  $('#modelIn').value=S.models[dp]||P.model;$('#modelIn').placeholder=dp==='custom'?'e.g. google/gemini-3.6-flash':'';
+  $('#baseWrap').hidden=dp!=='custom';$('#baseIn').value=S.base;
+  $('#keyHelp').innerHTML='Get a key at <a href="'+P.key+'" target="_blank" rel="noopener">'+P.key.replace('https://','')+'</a>. It is saved only on this device.';
+  $('#ctxSel').value=S.ctx;$('#testMsg').textContent='';$('#modelList').innerHTML='';
+}
+function openSettings(){dp=S.provider;paintSettings();$('#setDlg').showModal()}
+function grab(){S.keys[dp]=$('#keyIn').value.trim();S.models[dp]=$('#modelIn').value.trim();if(dp==='custom')S.base=$('#baseIn').value.trim()||S.base;S.ctx=$('#ctxSel').value}
+$('#provs').addEventListener('click',e=>{const b=e.target.closest('.prov');if(!b)return;grab();dp=b.dataset.p;paintSettings()});
+$('#setBtn').onclick=openSettings;$('#aiSetup').onclick=openSettings;
+$('#setClose').onclick=()=>{grab();S.provider=dp;saveS();$('#setDlg').close()};
+$('#setDlg').addEventListener('close',()=>{updStatus();updCtx()});
+$('#keyShow').onclick=e=>{const k=$('#keyIn');k.type=k.type==='password'?'text':'password';e.target.textContent=k.type==='password'?'Show':'Hide'};
+$('#ctxSel').onchange=()=>{S.ctx=$('#ctxSel').value;saveS()};
+$('#loadModels').onclick=async()=>{
+  grab();const k=S.keys[dp];if(!k){$('#testMsg').textContent='Paste your key first.';return}
+  $('#testMsg').textContent='Loading models…';
+  try{const ids=await listModels(dp,k);$('#modelList').innerHTML=ids.map(i=>'<option value="'+esc(i)+'">').join('');$('#testMsg').textContent=ids.length+' models found — tap the Model box to pick one.';$('#modelIn').value='';$('#modelIn').focus()}
+  catch(e){$('#testMsg').textContent=e instanceof TypeError?'Could not load the list from this service. You can still type a model name.':e.message}
+};
+$('#testBtn').onclick=async()=>{
+  grab();S.provider=dp;saveS();
+  if(!S.keys[dp]){$('#testMsg').textContent='Paste your API key first.';return}
+  if(!model()){$('#testMsg').textContent='Type or pick a model name.';return}
+  $('#testMsg').textContent='Testing…';$('#testBtn').disabled=true;
+  try{const r=await callAI('Reply with exactly: OK',[{role:'user',content:'Say OK'}]);$('#testMsg').textContent='✓ Working! '+PROV[dp].name+' replied: '+r.slice(0,40)}
+  catch(e){$('#testMsg').textContent='✗ '+e.message}
+  $('#testBtn').disabled=false;updStatus();updCtx();
+};
+$('#copyCode').onclick=()=>{grab();saveS();copy('PDFAI1:'+btoa(unescape(encodeURIComponent(JSON.stringify(S)))))};
+$('#useCode').onclick=()=>{
+  try{const t=$('#codeIn').value.trim().replace(/^PDFAI1:/,'');const o=JSON.parse(decodeURIComponent(escape(atob(t))));
+    if(!o.keys)throw 0;Object.assign(S,o);saveS();dp=S.provider;paintSettings();$('#codeIn').value='';$('#testMsg').textContent='✓ Setup copied from your other device.';updStatus()}
+  catch(e){$('#testMsg').textContent='That code did not work — copy it again in full.'}
+};
+
+/* ---------- start ---------- */
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('launchQueue' in window)launchQueue.setConsumer(async p=>{if(p.files?.length){const list=[];for(const fh of p.files){const f=await fh.getFile();list.push({buf:await f.arrayBuffer(),name:f.name,src:''})}await libReady;askSave(list)}});
+const qs=new URLSearchParams(location.search);
+const libReady=libLoad();
+libReady.then(showHome).then(()=>{if(qs.get('url')){$('#linkIn').value=qs.get('url');openLink(qs.get('url'))}});
+}
+</script>
+</body>
+</html>
