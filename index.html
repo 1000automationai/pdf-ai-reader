@@ -407,17 +407,17 @@ kbd{font:600 13px "Source Sans 3",system-ui;background:var(--chrome2);border:1px
   <div class="dHead"><h2 id="moreTitle">Keep going with AI</h2><button class="ib" id="moreClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="dBody">
     <p id="moreWhy" style="margin:0"></p>
-    <button class="prov" id="moreFree" type="button" style="text-align:start;min-height:56px;border-color:var(--acc)"><b>Use Free AI</b><small id="moreFreeS">10 answers a day, no setup.</small></button>
+    <button class="prov" id="moreFree" type="button" style="text-align:start;min-height:56px;border-color:var(--acc)"><b>Use Free AI</b><small id="moreFreeS">Free, no setup.</small></button>
     <button class="prov" id="moreOR" type="button" style="text-align:start;min-height:64px"><b>Connect with OpenRouter <span style="font-weight:500;color:var(--acc)">· recommended</span></b><small>One login (Google, GitHub or email). Free models included, or use ChatGPT, Claude, Gemini and Grok models with your own credits.</small></button>
     <button class="prov" id="morePuter" type="button" style="text-align:start;min-height:64px"><b>Continue with Puter</b><small>One login in a pop-up, no setup. GPT, Claude, Gemini and more; usage comes from your Puter account.</small></button>
-    <button class="prov" id="moreLater" type="button" style="text-align:start"><b id="moreLaterT">Come back tomorrow</b><small id="moreLaterS">You get 10 free answers every day.</small></button>
+    <button class="prov" id="moreLater" type="button" style="text-align:start"><b id="moreLaterT">Come back tomorrow</b><small id="moreLaterS">Free AI is available again after the daily reset.</small></button>
     <p class="help" style="margin:0">Already have an API key from Google, OpenAI, Anthropic or xAI? <a href="#" id="moreKey">Paste your own key</a>.</p>
   </div>
 </dialog>
 <dialog id="freeDlg">
   <div class="dHead"><h2>Before you use Free AI</h2><button class="ib" id="freeClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="dBody">
-    <p style="margin:0">Free AI gives you <b id="freeLimTxt2">10</b> answers a day at no cost. It runs on Google Gemini’s free service, so:</p>
+    <p style="margin:0">Free AI answers your questions at no cost<span id="freeLimTxt2"></span>. It runs on Google Gemini’s free service, so:</p>
     <ul style="margin:0;padding-left:1.2em;display:grid;gap:6px">
       <li>The text you ask about (and parts of the PDF) is sent to Google, which may use it to improve its products, and people at Google may review it.</li>
       <li><b>Don’t use Free AI with private, confidential or personal documents.</b> For those, add your own AI key in Settings.</li>
@@ -441,10 +441,10 @@ kbd{font:600 13px "Source Sans 3",system-ui;background:var(--chrome2);border:1px
   <div class="dHead"><h2>AI settings</h2><button class="ib" id="setClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="dBody">
     <div><label>1. Choose your AI</label><div class="provs" id="provs"></div>
-      <div class="help" id="provHint" hidden>Not set up yet. To go back to the free 10 answers a day, tap <a href="#" id="backFree">Free AI</a>.</div></div>
+      <div class="help" id="provHint" hidden>Not set up yet. To go back to the free AI, tap <a href="#" id="backFree">Free AI</a>.</div></div>
     <div id="baseWrap" hidden><label for="baseIn">Service address (base URL)</label><input id="baseIn" type="text" placeholder="https://openrouter.ai/api/v1"><div class="help">Any service that works like OpenAI's. OpenRouter gives one key for Claude, GPT, Gemini, Grok and many free models.</div></div>
     <div id="freeWrap" hidden class="help" style="font-size:14.5px;color:var(--ink);background:var(--acc2);border-radius:12px;padding:12px 14px">
-      <b>Free AI needs no setup.</b> You get <b id="freeLimTxt">10</b> AI answers a day, powered by Google Gemini’s free service.<br>
+      <b>Free AI needs no setup.</b> Free AI answers<span id="freeLimTxt"></span> are powered by Google Gemini’s free service.<br>
       Please don’t use it with private or confidential documents: Google may use and review what is sent to its free service. Free AI is for users aged 18 and over, and is not available in the EU, UK or Switzerland.
       Want unlimited use or more privacy? Choose another AI above and add your own key. <a href="privacy.html" target="_blank" rel="noopener">Privacy &amp; terms</a></div>
     <div id="connWrap" hidden style="background:var(--acc2);border-radius:12px;padding:12px 14px">
@@ -488,7 +488,7 @@ const narrow=()=>innerWidth<=860;
 /* ---------- AI providers ---------- */
 const FREE_URL='https://pdf-ai-proxy.1000automation-ai.workers.dev';   // address of the free-AI service (Cloudflare Worker), filled in after it is set up
 const PROV={
-  free:{name:'Free AI',sub:'10 answers a day · no setup',model:'gemini-3.1-flash-lite',free:true},
+  free:{name:'Free AI',sub:'Free · no setup',model:'gemini-3.1-flash-lite',free:true},
   openrouter:{name:'OpenRouter',sub:'1-click login · free models',model:'openrouter/free',connect:true,base:'https://openrouter.ai/api/v1',key:'https://openrouter.ai/settings/keys'},
   puter:{name:'Puter',sub:'1-click login · GPT, Claude, Gemini',model:'',puter:true,key:'https://puter.com'},
   anthropic:{name:'Claude',sub:'by Anthropic',model:'claude-haiku-5-5',key:'https://console.anthropic.com/settings/keys',ph:'sk-ant-…'},
@@ -507,8 +507,9 @@ const readyFor=p=>p==='free'?!!FREE_URL:p==='puter'?!!S.puterOn:(!!S.keys[p]&&!!
 if(!readyFor(S.provider))S.provider='free';
 const noKeyProv=p=>!!(PROV[p]&&(PROV[p].connect||PROV[p].puter||PROV[p].free));
 let CID='';try{CID=localStorage.getItem('pdfai.cid')||'';if(!CID){CID=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('pdfai.cid',CID)}}catch(e){CID=Math.random().toString(36).slice(2)+Date.now().toString(36)}
-let freeLeft=null,freeLimit=10;
-function freeSay(t){const m=t.remaining;if(typeof m==='number')freeLeft=m;if(t.limit)freeLimit=t.limit}
+let freeLeft=null,freeLimit=0;
+function freeSay(t){if(t.unlimited){freeLimit=0;freeLeft=null;return}const m=t.remaining;if(typeof m==='number')freeLeft=m;if(t.limit)freeLimit=t.limit}
+const limNote=()=>freeLimit?' (up to '+freeLimit+' a day)':'';
 async function freeFetch(path,body){
   if(!FREE_URL)throw new Error('Free AI is not switched on yet. Please choose another AI and add your own key in Settings.');
   let r;try{r=await fetch(FREE_URL+path,{method:body?'POST':'GET',headers:{'content-type':'application/json','x-client-id':CID},body:body?JSON.stringify(body):undefined})}
@@ -945,7 +946,7 @@ function updCtx(){
   if(!pdf)return;
   const n=pdf.numPages,r=S.ctx==='page'?1:3;
   const scope=S.ctx==='full'?'whole PDF':'pages '+Math.max(1,cur-r)+'–'+Math.min(n,cur+r);
-  $('#ctxInfo').textContent=!ready()?'AI not set up — tap the gear icon':S.provider==='free'?'Free AI'+(freeLeft!=null?' · '+freeLeft+' of '+freeLimit+' answers left today':'')+' · reads '+scope:PROV[S.provider].name+' · '+model()+' · reads '+scope;
+  $('#ctxInfo').textContent=!ready()?'AI not set up — tap the gear icon':S.provider==='free'?'Free AI'+(freeLimit&&freeLeft!=null?' · '+freeLeft+' of '+freeLimit+' answers left today':'')+' · reads '+scope:PROV[S.provider].name+' · '+model()+' · reads '+scope;
 }
 
 /* ---------- chat (one continuing chat per document) ---------- */
@@ -1497,10 +1498,10 @@ function updInstall(){
 }
 $('#installBtn').onclick=async()=>{if(!installEvt)return;installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;updInstall()};
 $('#homeBtn').onclick=showHome;
-function updStatus(){const ok=ready();$('#aiStatus').classList.toggle('ok',ok);$('#aiStatusTxt').textContent=!ok?'AI is not set up yet.':S.provider==='free'?'AI ready: Free AI ('+freeLimit+' answers a day)'+(freeLeft!=null?' · '+freeLeft+' left today':''):'AI ready: '+PROV[S.provider].name+' ('+model()+')';$('#aiSetup').textContent=ok?'Change':'Set up'}
+function updStatus(){const ok=ready();$('#aiStatus').classList.toggle('ok',ok);$('#aiStatusTxt').textContent=!ok?'AI is not set up yet.':S.provider==='free'?'AI ready: Free AI'+limNote()+(freeLimit&&freeLeft!=null?' · '+freeLeft+' left today':''):'AI ready: '+PROV[S.provider].name+' ('+model()+')';$('#aiSetup').textContent=ok?'Change':'Set up'}
 /* free AI consent */
 let freePending=null;
-function askFree(text,show){freePending=[text,show];$('#freeLimTxt2').textContent=freeLimit;$('#freeAgree').checked=false;$('#freeOk').disabled=true;$('#freeDlg').showModal()}
+function askFree(text,show){freePending=[text,show];$('#freeLimTxt2').textContent=limNote();$('#freeAgree').checked=false;$('#freeOk').disabled=true;$('#freeDlg').showModal()}
 $('#freeAgree').onchange=e=>$('#freeOk').disabled=!e.target.checked;
 $('#freeClose').onclick=()=>{freePending=null;$('#freeDlg').close()};
 $('#freeOk').onclick=()=>{S.freeOk=true;saveS();$('#freeDlg').close();const p=freePending;freePending=null;if(p)send(p[0],p[1])};
@@ -1513,7 +1514,7 @@ function paintSettings(){
   $('#provs').innerHTML=Object.entries(PROV).map(([k,v])=>'<button type="button" class="prov" data-p="'+k+'" aria-pressed="'+(k===dp)+'"><b>'+v.name+'</b><small>'+v.sub+'</small></button>').join('');
   const P=PROV[dp],isFree=dp==='free',isConn=!!(P.connect||P.puter);
   $('#provHint').hidden=isFree||readyFor(dp);
-  $('#freeWrap').hidden=!isFree;$('#keyWrap').hidden=isFree||isConn;$('#modelWrap').hidden=isFree;$('#freeLimTxt').textContent=freeLimit;
+  $('#freeWrap').hidden=!isFree;$('#keyWrap').hidden=isFree||isConn;$('#modelWrap').hidden=isFree;$('#freeLimTxt').textContent=limNote();
   $('#connWrap').hidden=!isConn;
   if(isConn){
     const on=dp==='puter'?!!S.puterOn:!!S.keys[dp];
@@ -1553,7 +1554,7 @@ $('#loadModels').onclick=async()=>{
 };
 $('#testBtn').onclick=async()=>{
   grab();if(readyFor(dp))S.provider=dp;saveS();
-  if(dp==='free'){$('#testMsg').textContent='Checking…';try{const j=await freeFetch('/status');$('#testMsg').textContent=j.poolOpen===false?'Free AI is busy today — try tomorrow, or add your own key.':'✓ Free AI is ready — '+j.remaining+' of '+j.limit+' answers left today.'}catch(e){$('#testMsg').textContent='✗ '+e.message}updStatus();updCtx();return}
+  if(dp==='free'){$('#testMsg').textContent='Checking…';try{const j=await freeFetch('/status');$('#testMsg').textContent=j.poolOpen===false?'Free AI is busy today — try tomorrow, or add your own key.':(j.unlimited?'✓ Free AI is ready.':'✓ Free AI is ready — '+j.remaining+' of '+j.limit+' answers left today.')}catch(e){$('#testMsg').textContent='✗ '+e.message}updStatus();updCtx();return}
   if(dp==='puter'&&!S.puterOn){$('#testMsg').textContent='Sign in with Puter first.';return}
   if(dp!=='puter'&&!S.keys[dp]){$('#testMsg').textContent=dp==='openrouter'?'Connect OpenRouter first.':'Paste your API key first.';return}
   if(!model()){$('#testMsg').textContent='Type or pick a model name.';return}
@@ -1616,7 +1617,7 @@ function openMore(code){
   $('#moreLater').hidden=code==='region'||code==='choose';
   const freeOk=code==='choose'&&!!FREE_URL&&freeLeft!==0;
   $('#moreFree').hidden=!freeOk;
-  if(freeOk)$('#moreFreeS').textContent=(freeLeft!=null?freeLeft+' of '+freeLimit+' free answers left today':freeLimit+' answers a day')+' · no setup.';
+  if(freeOk)$('#moreFreeS').textContent=freeLimit?(freeLeft!=null?freeLeft+' of '+freeLimit+' free answers left today':freeLimit+' answers a day')+' · no setup.':'Free, no setup.';
   if(code==='choose'){$('#moreTitle').textContent='Choose how to use AI';$('#moreWhy').textContent='Pick one — you can change it any time in Settings (gear icon):'}
   preloadPuter();
   if(!$('#moreDlg').open)$('#moreDlg').showModal();
