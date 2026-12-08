@@ -985,6 +985,7 @@ let sending=false;
 async function send(text,show){
   text=(text||'').trim();if(!text||sending||!pdf)return;
   openSide('chat');
+  if(!navigator.onLine){toast('You’re offline. AI needs the internet — reading, notes and highlights still work.',5000);return}
   if(!ready()){lastFailed=[text,show];S.provider='free';saveS();openMore('choose');return}
   if(S.provider==='free'&&!S.freeOk){askFree(text,show);return}
   sending=true;$('#sendBtn').disabled=true;
@@ -1454,6 +1455,7 @@ $('#drop').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.pre
 document.addEventListener('drop',e=>{if(e.dataTransfer?.files?.length)addFiles(e.dataTransfer.files)});
 
 async function openLink(url){
+  if(!navigator.onLine){toast('You’re offline. Opening a PDF from a link needs the internet — PDFs in your library open offline.',5000);return}
   const msg=$('#linkMsg');msg.textContent='';
   url=url.trim();
   const gd=url.match(/drive\.google\.com\/file\/d\/([^/]+)/);if(gd)url='https://drive.google.com/uc?export=download&id='+gd[1];
@@ -1498,7 +1500,7 @@ function updInstall(){
 }
 $('#installBtn').onclick=async()=>{if(!installEvt)return;installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;updInstall()};
 $('#homeBtn').onclick=showHome;
-function updStatus(){const ok=ready();$('#aiStatus').classList.toggle('ok',ok);$('#aiStatusTxt').textContent=!ok?'AI is not set up yet.':S.provider==='free'?'AI ready: Free AI'+limNote()+(freeLimit&&freeLeft!=null?' · '+freeLeft+' left today':''):'AI ready: '+PROV[S.provider].name+' ('+model()+')';$('#aiSetup').textContent=ok?'Change':'Set up'}
+function updStatus(){const ok=ready(),off=!navigator.onLine;$('#aiStatus').classList.toggle('ok',ok&&!off);$('#aiStatusTxt').textContent=off?'You’re offline — your PDFs still open. AI comes back when you’re online.':!ok?'AI is not set up yet.':S.provider==='free'?'AI ready: Free AI'+limNote()+(freeLimit&&freeLeft!=null?' · '+freeLeft+' left today':''):'AI ready: '+PROV[S.provider].name+' ('+model()+')';$('#aiSetup').textContent=ok?'Change':'Set up'}
 /* free AI consent */
 let freePending=null;
 function askFree(text,show){freePending=[text,show];$('#freeLimTxt2').textContent=limNote();$('#freeAgree').checked=false;$('#freeOk').disabled=true;$('#freeDlg').showModal()}
@@ -1506,7 +1508,9 @@ $('#freeAgree').onchange=e=>$('#freeOk').disabled=!e.target.checked;
 $('#freeClose').onclick=()=>{freePending=null;$('#freeDlg').close()};
 $('#freeOk').onclick=()=>{S.freeOk=true;saveS();$('#freeDlg').close();const p=freePending;freePending=null;if(p)send(p[0],p[1])};
 $('#freeOwn').onclick=()=>{if(freePending)lastFailed=freePending;freePending=null;$('#freeDlg').close();openMore('choose')};
-if(S.provider==='free'&&FREE_URL)freeFetch('/status').then(()=>{updStatus();updCtx()}).catch(()=>{});
+addEventListener('online',()=>{updStatus();toast('Back online — AI is available again.');if(S.provider==='free'&&FREE_URL)freeFetch('/status').then(()=>{updStatus();updCtx()}).catch(()=>{})});
+addEventListener('offline',()=>{updStatus();toast('You’re offline. Your PDFs still work; AI will return when you’re online.',5000)});
+if(navigator.onLine&&S.provider==='free'&&FREE_URL)freeFetch('/status').then(()=>{updStatus();updCtx()}).catch(()=>{});
 
 /* ---------- settings ---------- */
 let dp=S.provider;
